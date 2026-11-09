@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>Game of Life</title>
+    <link rel="icon" type="image/svg+xml" href="images/favicons/pattern.svg">
+    <style>
+      body {
+        font-family: 'Trebuchet MS', sans-serif;
+        margin: 0;
+      }
+
+      td {
+        background-color: gray;
+        border: 1px solid black;
+      }
+
+      td.live {
+        background-color: white;
+      }
+
+      table {
+        border-collapse: collapse;
+        margin: 1vw 2.5vw 0 2.5vw;
+        width: 95vw;
+        height: 42vw;
+      }
+
+      #controls {
+        display: flex;
+        justify-content: center;
+      }
+
+      button {
+        font-family: inherit;
+        font-size: 14px;
+        padding: 8px 12px;
+        margin: 10px;
+        border: 2px solid black;
+        border-radius: 5px;
+        transition: filter 0.2s;
+      }
+
+      button:not(:disabled):hover {
+        filter: brightness(0.8);
+      }
+
+      button:disabled {
+        background-color: #999 !important;
+        color: inherit;
+        border: 2px solid black;
+      }
+
+      #speedContainer {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+      }
+
+      #speedContainer p {
+        font-size: 14px;
+        margin: 0;
+      }
+    </style>
+  </head>
+
+  <body>
+    <!-- Display -->
+    <table></table>
+
+    <!-- Controls -->
+    <div id="controls">
+
+      <!-- Buttons -->
+      <button onclick="wipe()">Clear</button>
+      <button onclick="reset()" style="background-color: #FFCC00">Reset</button>
+      <button id="next" onclick="update(true)" style="background-color: #3399FF">Next</button>
+      <button id="run" onclick="toggleLoop()" style="background-color: #00C000">Run</button>
+
+      <!-- Speed Control -->
+      <span id="speedContainer">
+        <p>Speed</p>
+        <input id="speed" type="range" min="100" max="1000" value="500"></input>
+      </span>
+    </div>
+
+    <!-- Script -->
+    <script>
+      //---------------- Global Variables -----------------
+      const table = document.querySelector("table");
+      const buttons = {
+        next: document.getElementById("next"),
+        run: document.getElementById("run"),
+      }
+      const speed = document.getElementById("speed");
+      let grid = [];
+      let running = false;
+      let resetState;
+
+      //Create Table
+      let width = 95 / 1.5;
+      let height = 42 / 1.5;
+
+      for (let row = 0; row < height; row++) {
+        //create row element
+        let tr = document.createElement("tr");
+        grid[row] = [];
+
+        for (let col = 0; col < width; col++) {
+          //create cell element
+          let td = document.createElement("td");
+
+          //store its own row and col data
+          td.dataset.row = row;
+          td.dataset.col = col;
+
+          let x = col;
+          let y = row;
+
+          //add it to the database
+          grid[row][col] = {
+            live: false,
+            liveNext: null,
+            element: td,
+            setLive(booleen) {
+              if (typeof booleen != "boolean") return;
+              this.live = booleen;
+              if (booleen) this.element.classList.add("live");
+              else this.element.classList.remove("live");
+            }
+          }
+
+          tr.appendChild(td);
+        }
+        table.appendChild(tr);
+      }
+
+      //--------------- Helper Functions ------------------
+      function liveCells() {
+        return grid.flat().filter(cell => cell.live);
+      }
+
+      function neighboring(cell) {
+        let list = [];
+        let { col: x, row: y } = cell.element.dataset;
+
+        for (let ymod = -1; ymod <= 1; ymod++) {
+          for (let xmod = -1; xmod <= 1; xmod++) {
+            //skip if on cell
+            if (xmod === 0 && ymod === 0) continue;
+
+            list.push(grid[+y + ymod] && grid[+y + ymod][+x + xmod]);
+          }
+        }
+
+        return list.filter(cell => cell);
+      }
+
+      //---------------- Button Functions -----------------
+      function wipe() {
+        //style buttons and end existing loop
+        running = false;
+        buttons.run.textContent = "Run";
+        buttons.run.style.backgroundColor = "#00C000" //green
+        buttons.next.disabled = false;
+
+        liveCells().forEach(cell => {
+          cell.setLive(false);
+        });
+      }
+
+      function reset() {
+        if (!resetState) return;
+        wipe();
+        grid = resetState;
+        liveCells().forEach(cell => cell.element.classList.add("live"));
+      }
+
+      function update(fromPress) {
+        if (!running && !fromPress) return;
+        let changeCells = liveCells();
+
+        //for each live cell, add all it's neighbors that aren't already in it
+        changeCells.forEach(cell => {
+          const neighbors = neighboring(cell).filter(cell => !changeCells.includes(cell));
+          changeCells.push(...neighbors);
+        });
+
+        //define next state
+        changeCells.forEach(cell => {
+          let count = neighboring(cell).filter(cell => cell.live).length; //how many neighboring live cells
+          if (count === 3 || count === 2 && cell.live) cell.liveNext = true;
+          else cell.liveNext = false;
+        });
+
+        //put next state into effect
+        changeCells.forEach(cell => {
+          cell.setLive(cell.liveNext);
+          cell.liveNext = null;
+        });
+
+        if (!fromPress) {
+          setTimeout(update, 1100 - speed.value);
+        }
+      }
+
+      function toggleLoop() {
+        running = !running;
+        if (running) {
+          buttons.run.textContent = "Stop";
+          buttons.run.style.backgroundColor = "red";
+          buttons.next.disabled = true;
+        } else {
+          buttons.run.textContent = "Run";
+          buttons.run.style.backgroundColor = "#00C000" //green
+          buttons.next.disabled = false;
+        }
+
+        if (running) {
+          resetState = grid.map(row => row.map(cell => ({ ...cell }))); //store current grid state
+          update(); //start loop
+        }
+      }
+
+      //---------------- Event Listeners ------------------
+      let down = false;
+      window.addEventListener("mousedown", (event) => { down = true; handle(event) });
+      window.addEventListener("mouseup", () => down = false);
+      table.addEventListener("mouseover", handle);
+
+      function handle(event) {
+        let cell = event.target;
+        if (!down || cell.tagName != "TD") return;
+
+        let data = grid[cell.dataset.row][cell.dataset.col];
+        data.setLive(!data.live);
+      }
+    </script>
+  </body>
+</html>

@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>Add to 15</title>
+    <link rel="icon" href="images/favicons/five.png">
+    <style>
+      body {
+        height: 100vh;
+        margin: 0;
+        padding: 0 10vw;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: 2vh;
+        font-family: 'Franklin Gothic Medium', 'Arial Narrow', Arial, sans-serif;
+        text-align: center;
+        background-color: mediumaquamarine;
+      }
+
+      #player,
+      #computer {
+        border: 2px black;
+        border-radius: 2vh;
+        background-color: white;
+      }
+
+      #message {
+        height: 10vh;
+        border-radius: 2vh;
+        font-size: 5vh;
+      }
+
+      .container {
+        height: 15vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 3vw;
+      }
+
+      .number {
+        font-size: 6vh;
+        padding: 0.2vh 1vh;
+        background-color: gold;
+        border-radius: 1vh;
+        cursor: default;
+      }
+
+      #board .number {
+        cursor: pointer;
+      }
+
+      #board .number:hover {
+        filter: brightness(0.8);
+      }
+
+      #tic-tac-toe {
+        width: 30vh;
+        height: 30vh;
+        padding: 1vh;
+        background-color: black;
+        display: grid;
+        grid-template: 1fr 1fr 1fr / 1fr 1fr 1fr;
+        gap: 0.5vh;
+        position: absolute;
+        inset: auto 4vh 4vh auto;
+        pointer-events: none;
+      }
+
+      #tic-tac-toe span {
+        display: block;
+        align-content: center;
+        font-size: 5vh;
+        background-color: #b7e2d0;
+      }
+
+      #tic-tac-toe .player {
+        background-color: rgb(148, 226, 133);
+      }
+
+      #tic-tac-toe .computer {
+        background-color: rgb(226, 175, 162);
+      }
+    </style>
+  </head>
+
+  <body>
+    <div id="message">The first player to get a set of 3 numbers that add to 15 wins!</div>
+    <div id="player" class="container"></div>
+
+    <div id="board" class="container">
+      <span id="1" class="number">1</span>
+      <span id="2" class="number">2</span>
+      <span id="3" class="number">3</span>
+      <span id="4" class="number">4</span>
+      <span id="5" class="number">5</span>
+      <span id="6" class="number">6</span>
+      <span id="7" class="number">7</span>
+      <span id="8" class="number">8</span>
+      <span id="9" class="number">9</span>
+    </div>
+
+    <div id="computer" class="container"></div>
+
+    <div id="tic-tac-toe" style="visibility: hidden">
+      <span>2</span>
+      <span>9</span>
+      <span>4</span>
+      <span>7</span>
+      <span>5</span>
+      <span>3</span>
+      <span>6</span>
+      <span>1</span>
+      <span>8</span>
+    </div>
+
+    <script>
+      const groups = [
+        [1, 5, 9],
+        [1, 6, 8],
+        [2, 4, 9],
+        [2, 5, 8],
+        [2, 6, 7],
+        [3, 4, 8],
+        [3, 5, 7],
+        [4, 5, 6]
+      ];
+
+      class Player {
+        constructor(name) {
+          this.name = name;
+          this.numbers = [];
+          this.groups = [...groups];
+          this.element = document.getElementById(name);
+        }
+
+        take(n) {
+          this.numbers.push(n);
+          this.groups = this.groups.map(group => group.filter(num => num != n));
+
+          const other = this.name === "player" ? computer : player;
+          other.groups = other.groups.filter(group => !group.includes(n));
+
+          const i = board.indexOf(n);
+          if (i === -1) return;
+          board.splice(i, 1);
+
+          this.element.appendChild(document.getElementById(n));
+
+          document.querySelectorAll("#tic-tac-toe span").forEach(el => {
+            if (+el.textContent === n) el.classList.add(this.name);
+          });
+
+          if (this.groups.some(group => group.length === 0)) {
+            const winningG = groups.find(g => g.every(n => this.numbers.includes(n)));
+
+            message.textContent = this.name.toUpperCase() + " WINS WITH " + winningG.join(" + ");
+            turn = "over";
+          } else if (board.length === 0) {
+            message.textContent = "TIE!";
+            turn = "over";
+          } else {
+            turn = other.name;
+          }
+        }
+      }
+
+      let turn = "player";
+      const message = document.getElementById("message");
+      const boardEl = document.getElementById("board");
+      const ticTacToe = document.getElementById("tic-tac-toe");
+
+      const board = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+      const player = new Player("player");
+      const computer = new Player("computer");
+
+      computer.choose = function () {
+        const pick = (
+          computer.groups.find(group => group.length === 1)?.[0] ||    //1. Win
+
+          player.groups.find(group => group.length === 1)?.[0] ||      //2. Block
+
+          findFork(computer) ||                                        //3. Fork
+
+          findFork(player) ||                                          //4. Block Fork
+
+          (board.includes(5) ? 5 : null) ||                            //5. Center
+
+          random(board.filter(n => n % 2 === 0)) ||                    //7. Corner
+
+          random(board.filter(n => (n + 1) % 2 === 0))                 //8. Side
+        );
+
+        computer.take(pick);
+      }
+
+      function findFork(p) {
+        const forks = [];
+        const seen = new Set();
+
+        for (const n of p.groups.filter(g => g.length === 2).flat()) {
+          if (seen.has(n)) forks.push(n);
+          else seen.add(n);
+        }
+
+        if (forks.length === 0) return null;
+
+        if (p === player && forks.length > 1) { //counterattack
+          return random(computer.groups.filter(g => g.length === 2).flat());
+        };
+
+        return random(forks);
+      }
+
+      function random(arr) {
+        if (arr.length === 0) return null;
+
+        const i = Math.floor(Math.random() * arr.length);
+        if (!arr[i]) alert("out of bounds!");
+        return arr[i];
+      }
+
+      boardEl.addEventListener("click", (e) => {
+        if (e.target.tagName != "SPAN" || turn != "player") return;
+
+        const n = +e.target.id;
+        player.take(n);
+
+        if (turn === "computer") setTimeout(computer.choose, 1000);
+      });
+
+      window.addEventListener("keydown", e => {
+        if (e.key != "t") return;
+        ticTacToe.style.visibility = ticTacToe.style.visibility === "hidden" ? "visible" : "hidden";
+      });
+    </script>
+  </body>
+</html>

@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>Table Tennis</title>
+    <link rel="icon" type="image/svg+xml" href="images/favicons/circle.svg">
+    <style>
+      html, body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+        background-color: black;
+      }
+
+      svg {
+        max-width: 100%;
+        max-height: 100%;
+        position: absolute;
+        inset: 0;
+        margin: auto;
+        border: 0.3vw solid white;
+        border-style: none solid;
+      }
+
+      svg * {
+        fill: white;
+      }
+
+      text {
+        font-family: Haettenschweiler, sans-serif;
+        dominant-baseline: hanging;
+      }
+
+      #middle {
+        stroke: white;
+        stroke-width: 0.8px;
+        stroke-dasharray: 2px 3px;
+        stroke-dashoffset: -1.6px;
+        stroke-linecap: round;
+      }
+
+      #countdown {
+        text-align: center;
+        text-anchor: middle;
+        dominant-baseline: central;
+        transform-box: fill-box;
+        transform-origin: center;
+      }
+
+      @keyframes opacity_zoom {
+        from {
+          opacity: 0;
+          transform: scale(3);
+        }
+
+        40% {
+          opacity: 1;
+          transform: scale(1);
+        }
+
+        70% {
+          opacity: 1;
+        }
+
+        80% {
+          opacity: 0;
+        }
+
+        to {
+          opacity: 0;
+        }
+      }
+
+      @media screen and (max-aspect-ratio: 2/1) {
+        svg {
+          border-style: solid none;
+        }
+      }
+    </style>
+  </head>
+
+  <body>
+    <svg viewBox="0 0 200 100" preserveAspectRatio="xMidYMid meet">
+      <line id="middle" x1="100" y1="0" x2="100" y2="100" />
+      <g id="trail"></g>
+      
+      <rect id="player1" />
+      <rect id="player2" />
+      <circle id="ball" />
+
+      <text id="player1Score" style="text-anchor: start">0</text>
+      <text id="player2Score" style="text-anchor: end" >0</text>
+      <text id="countdown"></text>
+    </svg>
+
+    <script>
+      //--------------- Global Variables ------------------
+      const svg = document.querySelector("svg").viewBox.baseVal;
+
+      const data = {
+        paddles: {
+          x: 5,
+          width: 3,
+          height: 35,
+          speedMod: .6,   //speed up by _ when button is pressed
+          drag: 0.5,      //slow down by _ when no buttons pressed
+          bounceSpeed: 2, //amount of edge recoil
+        },
+
+
+        ball: {
+          radius: 2,
+          startSpeed: -1,
+          maxSpeed: 5,
+          steepestAngle: 0.8,
+          bounceMod: 0.25, //increase speed by _ for each bounce
+        },
+
+        trail: [
+          {
+            at: 3,
+            time: 75
+          }, {
+            at: 4,
+            time: 300
+          }, {
+            at: 5,
+            time: 500
+          },
+        ],
+
+        scoreText: {
+          x: 30,
+          y: 5,
+          size: 10,
+        },
+
+        countdown: {
+          y: 25,
+          size: 20,
+        },
+
+        countdownLength: 3,
+        winAt: 5,
+      }
+
+      class Paddle {
+        constructor(name) {
+          this.name = name;
+
+          this.width = data.paddles.width;  //needs height to be defined first
+          this.height = data.paddles.height;
+          this.x = onSide(this, data.paddles.x);
+          this.y = (svg.height - this.height) / 2;
+
+          this.speed = 0;
+          this.speedModifier = data.paddles.speedMod;
+          this.direction = null;
+          this.score = 0;
+
+          //set attributes for element
+          this.element = document.getElementById(name);
+          this.element.setAttribute("x", this.x);
+          this.element.setAttribute("y", this.y);
+          this.element.setAttribute("width", this.width);
+          this.element.setAttribute("height", this.height);
+
+          this.scoreElement = document.getElementById(name + "Score");
+          this.scoreElement.setAttribute("x", onSide(this, data.scoreText.x));
+          this.scoreElement.setAttribute("y", data.scoreText.y);
+          this.scoreElement.setAttribute("font-size", data.scoreText.size + "px");
+        }
+
+        get center() { return this.y + this.height / 2 }
+
+        move() {
+          switch (this.direction) {
+            case "up": this.speed -= this.speedModifier; break;
+            case "down": this.speed += this.speedModifier; break;
+            case null:
+              if (this.speed === 0) break;
+              const sign = Math.sign(this.speed);
+              this.speed -= data.paddles.drag * sign;
+              if (Math.abs(this.speed) < data.paddles.drag) this.speed = 0;
+            break;
+          }
+
+          //only move if in bounds
+          let nextY = this.y + this.speed * this.speedModifier;
+
+          if (nextY < 0) {
+            nextY = 0;
+            this.speed = data.paddles.bounceSpeed;
+          }
+
+          if (nextY + this.height > svg.height) {
+            nextY = svg.height - this.height;
+            this.speed = -data.paddles.bounceSpeed;
+          }
+
+          this.y = nextY;
+          this.element.setAttribute("y", this.y);
+        }
+
+        reset() {
+          this.speed = 0;
+          this.direction = null;
+
+          this.y = (svg.height - this.height) / 2;
+          this.element.setAttribute("y", this.y);
+        }
+      }
+
+      class Ball {
+        constructor() {
+          this.x = svg.width / 2;
+          this.y = svg.height / 2;
+          this.radius = data.ball.radius;
+
+          this.xspeed = data.ball.startSpeed;
+          this.yspeed = 0;
+
+          this.bounces = 0;
+          this.wait = true;
+
+          this.element = document.getElementById("ball");
+          this.element.setAttribute("cx", this.x);
+          this.element.setAttribute("cy", this.y);
+          this.element.setAttribute("r", this.radius);
+
+          this.trail = document.getElementById("trail");
+        }
+
+        get totalSpeed() {
+          return Math.min(
+            Math.abs(data.ball.startSpeed) + (this.bounces * data.ball.bounceMod),
+            data.ball.maxSpeed
+          );
+        }
+
+        move() {
+          if (this.wait) return;
+
+          //bounce if colliding with either paddle
+          [player1, player2].forEach(paddle => {
+            if (!(
+              this.y - this.radius > paddle.y + paddle.height ||
+              this.y + this.radius < paddle.y ||
+              this.x - this.radius > paddle.x + paddle.width ||
+              this.x + this.radius < paddle.x
+            )) this.handleBounce(paddle);
+          });
+
+          //bounce when hitting the top and bottom of screen
+          if (
+            this.y + this.radius > svg.height && this.yspeed > 0 ||
+            this.y - this.radius < 0 && this.yspeed < 0
+          ) this.yspeed *= -1;
+
+          //reset when it hits the wall past a paddle
+          if (this.x - this.radius < 0) reset(player2);
+          if (this.x + this.radius > svg.width) reset(player1);
+          if (this.wait) return; //if changed in reset
+
+          //move
+          this.x += this.xspeed;
+          this.y += this.yspeed;
+
+          //update elements
+          this.element.setAttribute("cx", this.x);
+          this.element.setAttribute("cy", this.y);
+
+          //particles
+          if (this.totalSpeed >= data.trail[0].at) {
+            const particle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+            particle.setAttribute("cx", this.x);
+            particle.setAttribute("cy", this.y);
+            particle.setAttribute("r", this.radius);
+
+            const level = [...data.trail].reverse().find(lvl => this.totalSpeed >= lvl.at);
+
+            particle.style.transition = `opacity ${level.time}ms`;
+            particle.style.opacity = "1";
+            requestAnimationFrame(() => particle.style.opacity = "0");
+
+            particle.ontransitionend = () => particle.remove(); //remove after dome fading out
+            
+            this.trail.appendChild(particle);
+          }
+        }
+
+        handleBounce(paddle) {
+          this.bounces++;
+          
+          //top -1, middle 0, bottom 1
+          const rawAngle = (this.y - paddle.center) / (paddle.height / 2);
+          const clampedAngle = rawAngle * data.ball.steepestAngle;
+          const angle = clampedAngle * (Math.PI / 2); //to radians
+          
+          this.xspeed = Math.cos(angle) * this.totalSpeed;
+          this.yspeed = Math.sin(angle) * this.totalSpeed;
+
+          if (paddle === player2) this.xspeed *= -1;
+
+          //push out of paddle
+          this.x = (paddle === player1) ?
+            player1.x + player1.width + this.radius :
+            player2.x - this.radius;
+        }
+
+        reset() {
+          this.x = svg.width / 2;
+          this.y = svg.height / 2;
+          this.yspeed = 0;
+          this.xspeed = data.ball.startSpeed;
+          this.bounces = 0;
+          this.wait = true;
+
+          this.element.setAttribute("cx", this.x);
+          this.element.setAttribute("cy", this.y);
+        }
+      }
+
+      const player1 = new Paddle("player1");
+      const player2 = new Paddle("player2");
+      const ball = new Ball();
+      const countdown = document.getElementById("countdown");
+
+      countdown.setAttribute("x", svg.width / 2);
+      countdown.setAttribute("y", data.countdown.y);
+      countdown.setAttribute("font-size", data.countdown.size + "px");
+
+      //--------------- Helper Functions ------------------
+      function onSide(paddle, x) {
+        if (paddle.name === "player1") return x;
+        if (paddle.name === "player2") return svg.width - paddle.width - x;
+      }
+
+      function reset(winner) {
+        winner.score++;
+        winner.scoreElement.textContent = winner.score;
+
+        //detect win
+        if (winner.score >= data.winAt) {
+          newGame(winner);
+          return;
+        }
+
+        player1.reset();
+        player2.reset();
+        ball.reset();
+
+        //unfreeze ball
+        setTimeout(() => ball.wait = false, 1000);
+      }
+
+      function newGame(winner) {
+        player1.reset();
+        player2.reset();
+        ball.reset();
+
+        player1.score = 0;
+        player2.score = 0;
+
+        //update elements
+        player1.scoreElement.textContent = player1.score;
+        player2.scoreElement.textContent = player2.score;
+        if (winner) countdown.textContent = (winner === "player1")? "Player 1 Wins!" : "Player 2 Wins";
+
+        //countdown
+        setTimeout(() => {
+          let number = data.countdownLength;
+
+          countdown.style.animation = `opacity_zoom 1.4s ease-in ${number}`;
+          countdown.textContent = number;
+
+          //using .on to overwrite any possible previous listeners
+          countdown.onanimationiteration = function() {
+            number--;
+            countdown.textContent = number; 
+          };
+
+          countdown.onanimationend = function() {
+            countdown.textContent = "";
+            countdown.style.animation = "";
+            ball.wait = false;
+          };
+        }, (winner)? 2000 : 0);
+      }
+
+      //------------------- Game Loop ---------------------
+      function run() {
+        //update positions
+        player1.move();
+        player2.move();
+        ball.move();
+
+        //loop
+        requestAnimationFrame(run);
+      }
+      newGame();
+      run();
+
+      //--------------- Event Listeners -------------------
+      window.addEventListener("keydown", event => {
+        let key = event.key;
+        switch (key) {
+          case "w": player1.direction = "up"; break;
+          case "s": player1.direction = "down"; break;
+          case "ArrowUp": player2.direction = "up"; break;
+          case "ArrowDown": player2.direction = "down"; break;
+        }
+      });
+
+      window.addEventListener("keyup", event => {
+        let key = event.key;
+        if (key === "w" || key === "s") player1.direction = null;
+        if (key === "ArrowUp" || key === "ArrowDown") player2.direction = null;
+      });
+    </script>
+  </body>
+</html>

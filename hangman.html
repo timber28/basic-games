@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html>
+	<head>
+		<title>Hangman</title>
+		<link rel="icon" href="images/favicons/letter.png" />
+		<style>
+			body {
+				height: 100vh;
+				margin: 0;
+				background-color: lightblue;
+				font-family: Arial, Helvetica, sans-serif;
+				text-align: center;
+				justify-content: center !important;
+			}
+
+			.container {
+				display: flex;
+				flex-direction: column;
+				align-items: center;
+				justify-content: space-around;
+			}
+
+			.hidden {
+				visibility: hidden;
+				pointer-events: none;
+			}
+
+			p, h1, h2 {
+				margin: 0;
+			}
+
+			h1 {
+				font-size: 6vh;
+			}
+
+			svg {
+				width: 17vw;
+				margin: 5vh;
+			}
+
+			#display {
+				width: 48vw;
+				height: 25vh;
+				background-color: navajowhite;
+				border-radius: 3vh;
+				font-size: 3vw;
+			}
+
+			#feedback {
+				background-color: white;
+				padding: 1vh;
+				width: 75%;
+				border-radius: 2vh;
+			}
+
+			#guessedContainer {
+				width: 11vw;
+				padding: 1vh;
+				background-color: white;
+				border-radius: 2vh;
+				position: absolute;
+				left: 32vw;
+				top: 22vh;
+				gap: 1vh;
+			}
+
+			#guessedContainer h2 {
+				font-size: 2.5vw;
+			}
+
+			#guessed {
+				font-size: 1.5vw;
+				font-weight: 100;
+			}
+
+			#overlay {
+				width: 100vw;
+				height: 100vh;
+				position: absolute;
+				background: rgba(0, 0, 0, 0.6);
+				backdrop-filter: blur(6px);
+			}
+
+			#win {
+				background-color: greenyellow;
+			}
+
+			#lose {
+				background-color: #ff6a86;
+			}
+
+			.gameover {
+				width: fit-content;
+				height: fit-content;
+				padding: 5vh;
+				position: absolute;
+				margin: auto;
+				inset: 0;
+				border-radius: 2vh;
+				gap: 2vh;
+			}
+
+			.gameover p {
+				font-size: 2vw;
+			}
+
+			.restart {
+				font-size: 1.8vw;
+				border: 2px solid black;
+				border-radius: 2vh;
+				padding: 0.2vw 1vh;
+			}
+
+			.restart:hover {
+				filter: brightness(0.9);
+			}
+
+			.restart:active {
+				filter: brightness(0.6);
+			}
+		</style>
+	</head>
+
+	<body class="container">
+		<svg viewBox="0 0 200 260" stroke="brown" stroke-width="7" fill="none" stroke-linecap="round">
+			<!-- Gallows -->
+			<line x1="20" y1="240" x2="180" y2="240" /> <!-- base -->
+			<line x1="60" y1="240" x2="60" y2="20" /> <!-- vertical -->
+			<line x1="60" y1="20" x2="140" y2="20" /> <!-- top beam -->
+			<line x1="140" y1="20" x2="140" y2="49" /> <!-- rope -->
+
+			<!-- Body parts (hidden until guessed wrong) -->
+			<g id="person" stroke-width="6">
+				<circle id="head" cx="140" cy="70" r="20" stroke="black" />
+
+				<line id="body" x1="140" y1="90" x2="140" y2="150" stroke="black" />
+
+				<line id="left-arm" x1="140" y1="110" x2="110" y2="130" stroke="black" />
+				<line id="right-arm" x1="140" y1="110" x2="170" y2="130" stroke="black" />
+
+				<line id="left-leg" x1="140" y1="150" x2="115" y2="190" stroke="black" />
+				<line id="right-leg" x1="140" y1="150" x2="165" y2="190" stroke="black" />
+			</g>
+		</svg>
+
+		<div id="display" class="container">
+			<p id="secretWordDisplay"></p>
+			<p id="feedback">Press any key to start</p>
+		</div>
+
+		<div id="guessedContainer" class="container">
+			<h2>Guessed</h2>
+			<p id="guessed"></p>
+		</div>
+
+		<div id="overlay" class="hidden"></div>
+
+		<div id="lose" class="gameover container hidden">
+			<h1>You Lose</h1>
+			<p></p>
+			<img src="images/x.png" style="width:16vh" />
+			<button class="restart" onclick="startGame()">Restart</button>
+		</div>
+
+		<div id="win" class="gameover container hidden">
+			<h1>You Win!</h1>
+			<p>You guessed the secret word!</p>
+			<img src="images/trophy.png" style="width: 10vw" />
+			<button class="restart" onclick="startGame()">Restart</button>
+		</div>
+
+		<script>
+			const baseState = document.body.innerHTML;
+			const wordBank = [
+				"marble",
+				"cinder",
+				"harbor",
+				"spiral",
+				"thicket",
+				"lantern",
+				"meadow",
+				"bracket",
+				"frosting",
+				"vortex",
+				"shadow",
+				"anchor",
+				"whistle",
+				"cobalt",
+				"rustler",
+				"pummel",
+				"orchard",
+				"sapphire",
+				"tundra",
+			];
+			let gameActive = true;
+
+			let secretWord, guessedChars, removeList;
+
+			function startGame() {
+				gameActive = true;
+				secretWord = wordBank[Math.floor(Math.random() * wordBank.length)].split("");
+				guessedChars = [];
+				removeList = ["head", "body", "left-arm", "right-arm", "left-leg", "right-leg"];
+
+				document.querySelectorAll("#person *").forEach(el => el.classList.add("hidden"));
+				document.querySelectorAll(".gameover").forEach(el => el.classList.add("hidden"));
+				el("#overlay").classList.add("hidden");
+				el("#secretWordDisplay").textContent = secretWord.map(letter => "_").join(" ");
+				el("#guessed").textContent = "";
+				el("#feedback").textContent = "Press any key to start";
+			}
+
+			function guess(e) {
+				if (!gameActive || e.repeat) return;
+
+				const key = e.key.toLowerCase();
+
+				if (key < "a" || key > "z" || key.length != 1) {
+					message("Alphabetic keys only!");
+					return;
+				}
+
+				if (guessedChars.includes(key)) {
+					message("Letter already guessed!");
+					return;
+				}
+
+				guessedChars.push(key);
+				el("#guessed").textContent = guessedChars.join(" ").toUpperCase();
+
+				if (secretWord.includes(key)) {
+					message("Letter is in the word!");
+					el("#secretWordDisplay").textContent = secretWord.map(letter => guessedChars.includes(letter) ? letter.toUpperCase() : "_").join(" ");
+
+					if (secretWord.every(letter => guessedChars.includes(letter))) {
+						gameActive = false;
+						el("#win").classList.remove("hidden");
+						el("#overlay").classList.remove("hidden");
+					}
+				} else {
+					message("Letter is not in the word");
+					const part = removeList.shift();
+					el("#" + part).classList.remove("hidden");
+
+					if (removeList.length < 1) {
+						gameActive = false;
+						el("#lose p").textContent = "The secret word was " + secretWord.join("").toUpperCase();
+						el("#lose").classList.remove("hidden");
+						el("#overlay").classList.remove("hidden");
+					}
+				}
+			}
+
+			function el(sel) {
+				return document.querySelector(sel);
+			}
+
+			function message(text) {
+				el("#feedback").textContent = text;
+			}
+
+			startGame();
+			window.addEventListener("keydown", guess);
+		</script>
+	</body>
+</html>

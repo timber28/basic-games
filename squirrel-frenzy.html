@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html>
+	<head>
+		<title>Squirrel Frenzy</title>
+		<link rel="icon" type="image/png" href="images/squirrel/normal.svg">
+		<style>
+			body {
+				width: 100vw;
+				height: 100vh;
+				margin: 0;
+				background: #e5a858 url("images/squirrel/background.png") center top / cover no-repeat;
+				font-family: cursive;
+			}
+
+			canvas {
+				display: block;
+				width: 100vw;
+				height: 100vh;
+			}
+
+			#gameOver h1 {
+				font-size: 5vw;
+				margin: 0;
+			}
+
+			#coverScreen, #gameOver {
+				width: fit-content;
+				height: fit-content;
+				margin: 0 auto;
+				padding: 1vw;
+				text-align: center;
+				position: absolute;
+				inset: 0;
+				z-index: 1;
+			}
+
+			#coverScreen span {
+				width: fit-content;
+				padding: 5px;
+				background-color: rgba(0, 0, 0, 0.8);
+				border-radius: 10px;
+				padding: 0.4vw;
+			}
+
+			#coverScreen p {
+				display: flex;
+				flex-direction: column;
+				align-items: center;
+			}
+
+			#coverScreen button {
+				font-family: inherit;
+				font-size: large;
+				border: 2px solid black;
+				border-radius: 5px;
+				background-color: chocolate;
+				transition: background-color 0.2s;
+			}
+
+			#coverScreen button:hover {
+				background-color: rgb(165, 89, 42);
+			}
+
+			.hidden {
+				display: none;
+			}
+		</style>
+	</head>
+
+	<body>
+		<div id="coverScreen" style="color: white">
+			<h1>Squirrel Frenzy</h1>
+			<p>
+				<span>To play, use WASD or the arrow keys to move the squirrel around</span>
+				<span>When you get a nut, you will get one point and it will teleport to a random location</span>
+				<span>Every 10 nuts collected will create a powerup nut</span>
+				<span>Every 15 nuts collected will grant you 5 extra seconds</span>
+				<span>You have 30 seconds to collect as many as you can</span>
+				<span>If you get caught by the hawk, the game ends</span>
+			</p>
+			<button onclick="startGame()">Start</button>
+		</div>
+
+		<div id="gameOver" class="hidden" style="color: darkred">
+			<h1>Game Over</h1>
+			<h2 id="score"></h2>
+		</div>
+
+		<canvas></canvas>
+
+		<script>
+			//===================================================
+			//                    Variables                      
+			//===================================================
+			
+			const vw = window.innerWidth / 1000;
+			const data = {
+				playerSize:   vw * 75,
+				hawkSize:     vw * 75,
+				acornSize:    vw * 40,
+
+				playerSpeed:  vw * 6,
+				hawkSpeed:    vw * 2,
+				acornSpeed:   vw * 0.5, //for magnet
+
+				speedPowerup: vw * 10,
+				slowPowerup:  vw * 0.5,
+
+				powerupRewardDelay: 10, //reward powerup every _ acorns collected
+
+				timeRewardDelay: 20, //for _ acorns collected
+				timeReward: 5,   //reward _ time
+			}
+
+			//-------------------- Elements ---------------------
+			const elements = {
+				cover: document.getElementById("coverScreen"),
+				over: document.getElementById("gameOver"),
+			}
+
+			const canvas = document.querySelector("canvas");
+			const context = canvas.getContext("2d");
+
+			const scale = window.devicePixelRatio || 1;
+
+			//--------------- Setting Up Canvas -----------------
+			canvas.width = window.innerWidth * scale;
+			canvas.height = window.innerHeight * scale;
+			context.scale(scale, scale);
+			context.imageSmoothingQuality = "high";
+			context.font = "30px Comic Sans MS";
+
+			//-------------------- Classes ----------------------
+			class Sprite {
+				/**
+				 * @param {string} name
+				 * @param {number} x
+				 * @param {number} y
+				 * @param {number} width
+				 * @param {number} height
+				 * @param {number} [speed]
+				*/
+				constructor(name, x, y, width, height, speed) {
+					this.name = name;
+					this.x = x;
+					this.y = y;
+					this.width = width;
+					this.height = height;
+
+					if (speed) {
+						this.speed = speed;
+						this.speedx = 0;
+						this.speedy = 0;
+						this.allowMove = null;
+					}
+				}
+
+				draw(img) {
+					if (!this.speed || this.speedx >= 0) context.drawImage(images[this.name] || img, this.x, this.y, this.width, this.height);
+
+					else {
+						context.save();
+						context.scale(-1, 1);
+						context.drawImage(images[this.name] || img, -(this.x + this.width), this.y, this.width, this.height);
+						context.restore();
+					}
+				}
+
+				colliding() {
+					return !(
+						this.x + this.width < player.x ||
+						this.x > player.x + player.width ||
+						this.y + this.height < player.y ||
+						this.y > player.y + player.height
+					);
+				}
+			}
+
+			class Acorn extends Sprite {
+				constructor(frenzy) {
+					super("acorn", 0, 0, data.acornSize, data.acornSize, null);
+					this.type = "normal";
+					this.frenzy = !!frenzy; //to boolean
+					this.newPos();
+				}
+
+				draw() {
+					context.save();
+					if (this.frenzy) context.filter = "opacity(80%) blur(1px) brightness(70%)";
+					super.draw(images.acorns[this.type]);
+					context.restore();
+				}
+
+				newPos() {
+					this.x = getRandomInt(window.innerWidth - this.width);
+					this.y = getRandomInt(window.innerHeight - this.height);
+				}
+			}
+
+			class Powerup {
+				/**
+				 * @param {string} name
+				 * @param {"instant" | "lasting"} type
+				 * @param {function} start
+				 * @param {function} [end]
+				 * @param {number} [length]
+				*/
+				constructor(name, type, start, end, length) {
+					this.name = name;
+					this.type = type;
+					this.start = start;
+
+					if (type === "lasting") {
+						this.end = end;
+						this.length = length;
+						this.remaining = null;
+					}
+				}
+
+				get active() {
+					if (this.type !== "lasting") return null;
+					return this.remaining !== null;
+				}
+
+				activate() {
+					this.start();
+					if (this.type === "lasting") this.remaining = this.length;
+				}
+			}
+
+			//--------------- Global Variables ------------------
+			const player = new Sprite("squirrel", null, null, data.playerSize, data.playerSize, data.playerSpeed);
+
+			const hawk = new Sprite("hawk", null, null, data.hawkSize, data.hawkSize, data.hawkSpeed);
+
+			let acorns = [];
+
+			const powerups = {
+				time: new Powerup("time", "instant",
+					() => { game.time += 10 }
+				),
+
+				speed: new Powerup("speed", "lasting",
+					() => { player.speed = data.speedPowerup },
+					() => { player.speed = data.playerSpeed }, 8
+				),
+
+				slow: new Powerup("slow", "lasting",
+					() => { hawk.speed = data.slowPowerup },
+					() => { hawk.speed = data.hawkSpeed }, 10
+				),
+
+				magnet: new Powerup("magnet", "lasting",
+					() => { },
+					() => { }, 10
+				),
+
+				frenzy: new Powerup("frenzy", "instant",
+					() => { acorns.push(...Array.from({ length: 5 }, () => new Acorn(true))) }
+				),
+			}
+
+			const images = {
+				squirrel: "squirrel.png",
+				hawk: "hawk.png",
+				acorns: {
+					normal: "normal.svg",
+					time: "time.svg",
+					speed: "speed.svg",
+					slow: "slow.svg",
+					magnet: "magnet.svg",
+					frenzy: "frenzy.svg"
+				}
+			};
+
+			const game = {
+				time: null,
+				score: null,
+				frenzyCnt: null,
+				active: false,
+
+				timer: null,
+				loop: null,
+				endIn: null,
+			} //set in startGame()
+
+			const keys = {
+				up: false,
+				down: false,
+				left: false,
+				right: false,
+			};
+
+			const keyMap = {
+				ArrowUp: "up",
+				ArrowDown: "down",
+				ArrowLeft: "left",
+				ArrowRight: "right",
+				w: "up",
+				s: "down",
+				a: "left",
+				d: "right",
+			};
+
+			//===================================================
+			//                   Functions                       
+			//===================================================
+			function startGame() {
+				elements.cover.classList.add("hidden");
+				elements.over.classList.add("hidden");
+
+				//reset variables
+				game.active = true;
+				game.time = 30;
+				game.score = 0;
+				game.frenzyCtn = 0;
+				player.allowMove = true;
+				hawk.allowMove = true;
+
+				//reset powerups
+				for (const powerup of Object.values(powerups)) {
+					powerup.remaining = null;
+					if (powerup.type === "lasting") powerup.end();
+				}
+
+				game.endIn = null;
+
+				player.x = canvas.width / 2;
+				player.y = canvas.height / 2;
+				hawk.x = 0;
+				hawk.y = 0;
+				acorns = Array.from({ length: 5 }, () => new Acorn());
+
+				//start clock
+				clearInterval(game.timer);
+				game.timer = setInterval(countdown, 1000);
+
+				//start update loop
+				cancelAnimationFrame(game.loop);
+				gameUpdate();
+			}
+
+			function countdown() {
+				for (const powerup of Object.values(powerups).slice(1)) {
+					if (powerup.remaining === null) continue;
+					powerup.remaining--;
+
+					if (powerup.remaining < 1) {
+						powerup.remaining = null;
+						powerup.end();
+					}
+				}
+
+				if (game.endIn !== null) {
+					game.endIn--;
+					if (game.endIn < 1) gameEnd();
+				}
+
+				game.time--;
+				if (game.time < 1) gameEnd();				
+			}
+
+			function getRandomInt(max, min = 0) {
+				return Math.floor(Math.random() * (max - min + 1)) + min
+			}
+
+			function keepInBounds() {
+				if (player.x + player.width > window.innerWidth) player.x = window.innerWidth - player.width;
+				if (player.x < 0) player.x = 0;
+				if (player.y + player.height > window.innerHeight) player.y = window.innerHeight - player.height;
+				if (player.y < 0) player.y = 0;
+			}
+
+			function gameEnd() {
+				clearInterval(game.timer);
+				game.active = false;
+				context.clearRect(0, 0, window.innerWidth, window.innerHeight);
+				document.getElementById("score").textContent = "Score: " + game.score;
+				elements.over.classList.remove("hidden");
+			}
+
+			//====================================================
+			//                    Animating
+			//====================================================
+			function gameUpdate() {
+				if (!game.active) return;
+
+				//------------- Detecting Collisions ---------------
+				//acorn collisions
+				for (let acorn of acorns) {
+					if (!acorn.colliding()) continue;
+					game.score++;
+
+					//test for powerups
+					if (acorn.type != "normal") {
+						powerups[acorn.type].activate();
+						acorn.type = "normal";
+					}
+
+					if (acorn.frenzy) {
+						game.frenzyCtn++;
+						const i = acorns.indexOf(acorn);
+						acorns.splice(i, 1);
+						continue;
+					}
+
+					acorn.newPos();
+					if ((game.score - game.frenzyCtn) % data.powerupRewardDelay === 0) {
+						const powerupList = Object.keys(powerups);
+						acorn.type = powerupList[getRandomInt(powerupList.length - 1)]; //random powerup
+					}
+
+					if ((game.score - game.frenzyCtn) % data.timeRewardDelay === 0) game.time += data.timeReward;
+				}
+
+				//hawk collisions
+				if (hawk.colliding() && player.allowMove) {
+					player.allowMove = false;
+					player.speedx = 0;
+					player.speedy = 0;
+					game.endIn = 2;
+				}
+
+				//-------------- Updating Positions ---------------
+				//move player
+				player.speedx = 0;
+				player.speedy = 0;
+
+				if (player.allowMove) {
+					if (keys.left) player.speedx -= player.speed;
+					if (keys.right) player.speedx += player.speed;
+					if (keys.up) player.speedy -= player.speed;
+					if (keys.down) player.speedy += player.speed;
+				}
+
+				player.x += player.speedx;
+				player.y += player.speedy;
+
+				keepInBounds();
+
+				//move hawk
+				(function() {
+					if (!hawk.allowMove) return;
+
+					let dx = player.x - hawk.x;
+					let dy = player.y - hawk.y;
+
+					if (Math.abs(dx) < hawk.speed) hawk.speedx = dx;
+					else hawk.speedx = Math.sign(dx) * hawk.speed;
+
+					if (Math.abs(dy) < hawk.speed) hawk.speedy = dy;
+					else hawk.speedy = Math.sign(dy) * hawk.speed;
+
+					hawk.x += hawk.speedx;
+					hawk.y += hawk.speedy;
+				})();
+
+				if (powerups.magnet.active) {
+					for (let acorn of acorns) {
+						const speed = data.acornSpeed;
+
+						let dx = player.x - acorn.x;
+						let dy = player.y - acorn.y;
+
+						if (Math.abs(dx) < speed) acorn.x = player.x;
+						else acorn.x += Math.sign(dx) * speed;
+
+						if (Math.abs(dy) < speed) acorn.y = player.y;
+						else acorn.y += Math.sign(dy) * speed;
+					}
+				}
+
+				//------------------- Drawing ---------------------
+				//clear
+				context.clearRect(0, 0, window.innerWidth, window.innerHeight);
+
+				context.fillStyle = "white";
+				if (!player.allowMove) context.fillStyle = "darkred";
+
+				//draw timer
+				context.textAlign = "right";
+				context.fillText("Time:" + game.time, window.innerWidth * 0.95, 50);
+
+				//draw score
+				context.textAlign = "left";
+				context.fillText("Score:" + game.score, window.innerWidth * 0.05, 50);
+
+				//draw the acorns
+				for (let acorn of acorns) acorn.draw();
+
+				//draw the player
+				player.draw();
+
+				//draw hawk
+				hawk.draw();
+
+				//loop
+				game.loop = requestAnimationFrame(gameUpdate);
+			}
+
+			//=====================================================
+			//                 Initialization
+			//=====================================================
+			(function loadImages(obj) {
+				for (const [key, value] of Object.entries(obj)) {
+					if (typeof value === "object") {
+						loadImages(value);
+						continue;
+					}
+
+					obj[key] = new Image();
+					obj[key].src = "images/squirrel/" + value;
+				}
+			})(images);
+
+			//=====================================================
+			//                     Events
+			//=====================================================
+			window.addEventListener("keydown", (e) => {
+				if (e.key === "r") {
+					startGame();
+					return;
+				}
+				keys[keyMap[e.key]] = true;
+			});
+
+			window.addEventListener("keyup", (e) => {
+				keys[keyMap[e.key]] = false;
+			});
+		</script>
+	</body>
+</html>

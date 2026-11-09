@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>Battleship</title>
+    <link rel="icon" href="images/found.png">
+    <style>
+      /************* Default Styles **************/
+      body {
+        color: white;
+        background-color: #0b0066;
+        text-align: center;
+        font-family: 'Courier New', Courier, monospace;
+      }
+
+      h1 {
+        margin-bottom: 1%;
+      }
+
+      table {
+        border-collapse: collapse;
+      }
+
+      aside {
+        width: 25vw;
+        border: 3px solid slategray;
+        padding: 0.5vw;
+      }
+
+      aside table {
+        width: 100%;
+      }
+
+      #container {
+        display: flex;
+        justify-content: center;
+        align-items: flex-start;
+        gap: 10vw;
+      }
+
+      /**************** Info Area ****************/
+      #info td {
+        padding: 0 1.5vw;
+        font-weight: bold;
+      }
+
+      .info {
+        display: block;
+        color: black;
+        background-color: white;
+        margin-top: 0;
+        padding: 0.2vw;
+        font-size: 1.2vw;
+        border-radius: 0.2vw;
+      }
+
+      .label {
+        display: block;
+        font-size: 1.5vw;
+        text-align: left;
+        margin: 1vh 0 0;
+      }
+
+      #resultLabel {
+        font-size: 1.8vw;
+      }
+
+      /**************** Ship List ****************/
+      #shipList {
+        width: 100%;
+        margin-top: 3vh;
+      }
+
+      #shipList thead {
+        font-size: 1.3vw;
+      }
+
+      #shipList td {
+        padding: 0.5vh;
+        font-size: 1.5vw;
+      }
+
+      #shipList td:first-child {
+        text-align: left;
+      }
+
+      #shipList tr.sunk {
+        color: lightcoral;
+      }
+
+      /**************** Main Grid ****************/
+      #targetGrid {
+        width: 50vw;
+        height: 75vh;
+      }
+
+      #targetGrid td {
+        background-color: gray;
+        border: 1px dashed white;
+      }
+
+      #targetGrid td.guessed {
+        background: url("images/space.png") center / cover no-repeat;
+        pointer-events: none;
+      }
+
+      #targetGrid td.guessed.found {
+        background:
+          url("images/found.png") center / 50% no-repeat,
+          url("images/space.png") center / cover no-repeat;
+      }
+    </style>
+  </head>
+
+  <body>
+    <h1>Battleship</h1>
+
+    <div id="container">
+      <aside>
+        <div id="info">
+          <table>
+            <tr>
+              <td colspan="2">
+                <p id="resultLabel" class="label">Result</p>
+                <p id="shotResult" class="info">&nbsp;</p>
+              </td>
+            </tr>
+            <tr>
+              <td>
+                <p id="guessesLabel" class="label">Guesses</p>
+                <p id="guesses" class="info">0</p>
+              </td>
+              <td>
+                <p id="accuracyLabel" class="label">Accuracy</p>
+                <p id="accuracy" class="info">0.00%</p>
+              </td>
+            </tr>
+          </table>
+        </div>
+
+        <div id="shipList">
+          <table>
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Parts</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr data-size="5">
+                <td>Starbreaker</td>
+                <td>5</td>
+              </tr>
+              <tr data-size="4">
+                <td>Nebula Whisperer</td>
+                <td>4</td>
+              </tr>
+              <tr data-size="3">
+                <td>Moon destroyer</td>
+                <td>3</td>
+              </tr>
+              <tr data-size="2">
+                <td>Space Warper</td>
+                <td>2</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </aside>
+      <table id="targetGrid"></table>
+    </div>
+
+    <script>
+      const table = document.getElementById("targetGrid");
+      const info = {
+        result: document.getElementById("shotResult"),
+        guess: document.getElementById("guesses"),
+        accuracy: document.getElementById("accuracy")
+      };
+
+      const tableSize = 8;
+      const largestShip = 5;
+      const smallestShip = 2;
+      let guesses = 0;
+      let found = 0;
+      const grid = [];
+
+      class Cell {
+        constructor(x, y, el) {
+          this.x = x;
+          this.y = y;
+          this.element = el;
+          this.ship = null;
+          this.open = true;
+        }
+      }
+
+      //create grid
+      for (let y = 0; y < tableSize; y++) {
+        const tr = document.createElement("tr");
+        grid[y] = [];
+
+        for (let x = 0; x < tableSize; x++) {
+          const td = document.createElement("td");
+          td.dataset.y = y;
+          td.dataset.x = x;
+          tr.appendChild(td);
+
+          grid[y][x] = new Cell(x, y, td);
+        }
+        table.appendChild(tr);
+      }
+
+      //generating ships
+      function placeShip(size) {
+        const vertical = Math.random() < 0.5;
+
+        const x = getRandomInt(tableSize - size);
+        const y = getRandomInt(tableSize - 1);
+        
+        const shipCells = getCells(x, y, size, 1, vertical);
+        const withNeighbors = getCells(x - 1, y - 1, size + 2, 3, vertical);
+        
+        if (shipCells.every(cell => cell.open)) {
+          withNeighbors.forEach(cell => cell.open = false);
+          shipCells.forEach(cell => cell.ship = size);
+
+          return shipCells;
+        }
+
+        else return placeShip(size);
+      }
+
+      for (let size = largestShip; size >= smallestShip; size--) placeShip(size);
+
+      //--------------- Helper Functions ------------------
+      function getCells(startX, startY, width, height, vertical) {
+        //reverse width and height when vertical
+        if (vertical) {
+          const oldX = startX;
+          const oldY = startY;
+          const oldWidth = width;
+          const oldHeight = height;
+          
+          startX = oldY;
+          startY = oldX;
+          width = oldHeight;
+          height = oldWidth;
+        }
+
+        const result = [];
+
+        for (let y = startY; y < startY + height; y++) {
+          if (!grid[y]) continue;
+          for (let x = startX; x < startX + width; x++) {
+            if (!grid[y][x]) continue;
+            result.push(grid[y][x]);
+          }
+        }
+
+        return result;
+      }
+
+      function getRandomInt(max) {
+        return Math.floor(Math.random() * (max + 1));
+      }
+
+      //-------------------- Events -----------------------
+      function handleClick(event) {
+        const cell = event.target;
+        if (cell.tagName !== "TD") return;
+
+        const gridCell = grid[cell.dataset.y][cell.dataset.x];
+
+        guesses++;
+
+        gridCell.guessed = true;
+        cell.classList.add("guessed");
+
+        let result = "Miss";
+        if (gridCell.ship) {
+          result = "Hit!";
+          found++;
+          cell.classList.add("found");
+
+          if (grid.flat()                  //if the length of all cells
+            .filter(c =>
+              c.ship &&                   //that have a ship,
+              c.ship === gridCell.ship &&  //are part of the same ship as clicked cell,
+              !c.guessed                   //and haven't been guessed
+            ).length === 0                 //is 0
+          ) {
+            document.querySelector(`[data-size="${gridCell.ship}"]`).classList.add("sunk");
+          }
+        }
+
+        let accuracy = (found / guesses) * 100;
+        if (accuracy === Infinity) accuracy = 0;
+
+        if (grid.flat().filter(cell => cell.ship).every(cell => cell.guessed)) { //if every ship cell has been guessed
+          result = "You found them all!";
+          table.removeEventListener("click", handleClick);
+        } 
+
+        info.result.textContent = result;
+        info.guess.textContent = guesses;
+        info.accuracy.textContent = accuracy.toFixed(2) + "%";
+      }
+
+      table.addEventListener("click", handleClick);
+    </script>
+  </body>
+</html>
