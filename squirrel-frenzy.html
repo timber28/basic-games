@@ -2,13 +2,13 @@
 <html>
 	<head>
 		<title>Squirrel Frenzy</title>
-		<link rel="icon" type="image/png" href="images/squirrel/normal.svg">
+		<link rel="icon" type="image/png" href="images/acorns/normal.svg">
 		<style>
 			body {
 				width: 100vw;
 				height: 100vh;
 				margin: 0;
-				background: #e5a858 url("images/squirrel/background.png") center top / cover no-repeat;
+				background: #e5a858 url("images/background.png") center top / cover no-repeat;
 				font-family: cursive;
 			}
 
@@ -92,19 +92,20 @@
 			//===================================================
 			//                    Variables                      
 			//===================================================
-			
-			const vw = window.innerWidth / 1000;
 			const data = {
-				playerSize:   vw * 75,
-				hawkSize:     vw * 75,
-				acornSize:    vw * 40,
+				baseWidth:   1920,
+				baseHeight:  1080,
 
-				playerSpeed:  vw * 6,
-				hawkSpeed:    vw * 2,
-				acornSpeed:   vw * 0.5, //for magnet
+				playerSize:  145,
+				hawkSize:    145,
+				acornSize:   75,
 
-				speedPowerup: vw * 10,
-				slowPowerup:  vw * 0.5,
+				playerSpeed: 11.5,
+				hawkSpeed:   3.75,
+				acornSpeed:  1, //for magnet
+
+				speedPowerup: 19.2,
+				slowPowerup:  1.2,
 
 				powerupRewardDelay: 10, //reward powerup every _ acorns collected
 
@@ -121,17 +122,13 @@
 			const canvas = document.querySelector("canvas");
 			const context = canvas.getContext("2d");
 
-			const scale = window.devicePixelRatio || 1;
+			const dpr = window.devicePixelRatio || 1;
+			let scale;
 
-			//--------------- Setting Up Canvas -----------------
-			canvas.width = window.innerWidth * scale;
-			canvas.height = window.innerHeight * scale;
-			context.scale(scale, scale);
-			context.imageSmoothingQuality = "high";
-			context.font = "30px Comic Sans MS";
+			setUpCanvas();
 
 			//-------------------- Classes ----------------------
-			class Sprite {
+			class Sprite { 
 				/**
 				 * @param {string} name
 				 * @param {number} x
@@ -144,16 +141,21 @@
 					this.name = name;
 					this.x = x;
 					this.y = y;
-					this.width = width;
-					this.height = height;
+
+					this.baseWidth = width;
+					this.baseHeight = height;
+					this.baseSpeed = speed || null;
 
 					if (speed) {
-						this.speed = speed;
 						this.speedx = 0;
 						this.speedy = 0;
 						this.allowMove = null;
 					}
 				}
+
+				get width()  { return this.baseWidth  * scale }
+				get height() { return this.baseHeight * scale }
+				get speed()  { return this.baseSpeed  * scale || null; }
 
 				draw(img) {
 					if (!this.speed || this.speedx >= 0) context.drawImage(images[this.name] || img, this.x, this.y, this.width, this.height);
@@ -241,13 +243,13 @@
 				),
 
 				speed: new Powerup("speed", "lasting",
-					() => { player.speed = data.speedPowerup },
-					() => { player.speed = data.playerSpeed }, 8
+					() => { player.baseSpeed = data.speedPowerup },
+					() => { player.baseSpeed = data.playerSpeed }, 8
 				),
 
 				slow: new Powerup("slow", "lasting",
-					() => { hawk.speed = data.slowPowerup },
-					() => { hawk.speed = data.hawkSpeed }, 10
+					() => { hawk.baseSpeed = data.slowPowerup },
+					() => { hawk.baseSpeed = data.hawkSpeed }, 10
 				),
 
 				magnet: new Powerup("magnet", "lasting",
@@ -264,12 +266,12 @@
 				squirrel: "squirrel.png",
 				hawk: "hawk.png",
 				acorns: {
-					normal: "normal.svg",
-					time: "time.svg",
-					speed: "speed.svg",
-					slow: "slow.svg",
-					magnet: "magnet.svg",
-					frenzy: "frenzy.svg"
+					normal: "acorns/normal.svg",
+					time: "acorns/time.svg",
+					speed: "acorns/speed.svg",
+					slow: "acorns/slow.svg",
+					magnet: "acorns/magnet.svg",
+					frenzy: "acorns/frenzy.svg"
 				}
 			};
 
@@ -360,15 +362,53 @@
 				if (game.time < 1) gameEnd();				
 			}
 
+			function setUpCanvas() {
+				const oldScale = scale;
+
+				if (window.innerWidth > window.innerHeight) {
+					scale = Math.min(
+						window.innerWidth / data.baseWidth,
+						window.innerHeight / data.baseHeight
+					);
+				} else {
+					scale = Math.min(
+						window.innerWidth / data.baseHeight,
+						window.innerHeight / data.baseWidth
+					);
+				}
+
+				canvas.width = window.innerWidth * dpr;
+				canvas.height = window.innerHeight * dpr;
+				context.imageSmoothingQuality = "high";
+				context.font = 40 * scale + "px Comic Sans MS";
+				context.scale(dpr, dpr);
+
+				if (!oldScale) return;
+
+				player.x *= scale / oldScale;
+				player.y *= scale / oldScale;
+				keepInBounds(player);
+
+				hawk.x *= scale / oldScale;
+				hawk.y *= scale / oldScale;
+				keepInBounds(hawk);
+
+				for (let acorn of acorns) {
+					acorn.x *= scale / oldScale;
+					acorn.y *= scale / oldScale;
+					keepInBounds(acorn);
+				}
+			}
+
 			function getRandomInt(max, min = 0) {
 				return Math.floor(Math.random() * (max - min + 1)) + min
 			}
 
-			function keepInBounds() {
-				if (player.x + player.width > window.innerWidth) player.x = window.innerWidth - player.width;
-				if (player.x < 0) player.x = 0;
-				if (player.y + player.height > window.innerHeight) player.y = window.innerHeight - player.height;
-				if (player.y < 0) player.y = 0;
+			function keepInBounds(sprite) {
+				if (sprite.x + sprite.width > window.innerWidth) sprite.x = window.innerWidth - sprite.width;
+				if (sprite.x < 0) sprite.x = 0;
+				if (sprite.y + sprite.height > window.innerHeight) sprite.y = window.innerHeight - sprite.height;
+				if (sprite.y < 0) sprite.y = 0;
 			}
 
 			function gameEnd() {
@@ -436,7 +476,7 @@
 				player.x += player.speedx;
 				player.y += player.speedy;
 
-				keepInBounds();
+				keepInBounds(player);
 
 				//move hawk
 				(function() {
@@ -457,7 +497,7 @@
 
 				if (powerups.magnet.active) {
 					for (let acorn of acorns) {
-						const speed = data.acornSpeed;
+						const speed = data.acornSpeed * scale;
 
 						let dx = player.x - acorn.x;
 						let dy = player.y - acorn.y;
@@ -479,11 +519,11 @@
 
 				//draw timer
 				context.textAlign = "right";
-				context.fillText("Time:" + game.time, window.innerWidth * 0.95, 50);
+				context.fillText("Time:" + game.time, window.innerWidth * 0.95, window.innerHeight * 0.05);
 
 				//draw score
 				context.textAlign = "left";
-				context.fillText("Score:" + game.score, window.innerWidth * 0.05, 50);
+				context.fillText("Score:" + game.score, window.innerWidth * 0.05, window.innerHeight * 0.05);
 
 				//draw the acorns
 				for (let acorn of acorns) acorn.draw();
@@ -509,7 +549,7 @@
 					}
 
 					obj[key] = new Image();
-					obj[key].src = "images/squirrel/" + value;
+					obj[key].src = "images/" + value;
 				}
 			})(images);
 
@@ -527,6 +567,8 @@
 			window.addEventListener("keyup", (e) => {
 				keys[keyMap[e.key]] = false;
 			});
+
+			window.addEventListener("resize", setUpCanvas);
 		</script>
 	</body>
 </html>
