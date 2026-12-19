@@ -110,7 +110,12 @@
 				powerupRewardDelay: 10, //reward powerup every _ acorns collected
 
 				timeRewardDelay: 20, //for _ acorns collected
-				timeReward: 5,   //reward _ time
+				timeReward: 5,   //reward _ time (seconds)
+
+				hawkEndDelay: 2, //game end delay after hawk collision (seconds)
+				timeEndDelay: 5, //game end delay after time runs out (seconds)
+
+				snowFlakes: 200,
 			}
 
 			//-------------------- Elements ---------------------
@@ -146,7 +151,7 @@
 					this.baseHeight = height;
 					this.baseSpeed = speed || null;
 
-					if (speed) {
+					if (speed !== null) {
 						this.speedx = 0;
 						this.speedy = 0;
 						this.allowMove = null;
@@ -194,8 +199,8 @@
 				}
 
 				newPos() {
-					this.x = getRandomInt(window.innerWidth - this.width);
-					this.y = getRandomInt(window.innerHeight - this.height);
+					this.x = random(window.innerWidth - this.width);
+					this.y = random(window.innerHeight - this.height);
 				}
 			}
 
@@ -227,6 +232,41 @@
 				activate() {
 					this.start();
 					if (this.type === "lasting") this.remaining = this.length;
+				}
+			}
+
+			class Snowflake {
+				constructor() {
+					this.x = random(window.innerWidth);
+					this.y = 0;
+					this.size = random(5, 1, 2); //radius
+					this.xSpeed = random(3, -3, 2); //X change per Y
+					this.ySpeed = random(4, 1, 2); //Y change per frame
+					this.delay = random(240); //delay before falling (frames)
+				}
+
+				move() {
+					this.x += this.xSpeed;
+					this.y += this.ySpeed;
+
+					//reset if out of bounds
+					if (
+						this.y > window.innerHeight ||
+						this.x > window.innerWidth ||
+						this.x < 0
+					) {
+						this.x = random(window.innerWidth);
+						this.y = 0;
+						this.xSpeed = random(3, -3, 2);
+						this.ySpeed = random(4, 1, 2);
+						this.size += 2;
+					}
+				}
+
+				draw() {
+					context.beginPath();
+					context.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+					context.fill();
 				}
 			}
 
@@ -278,12 +318,15 @@
 			const game = {
 				time: null,
 				score: null,
-				frenzyCnt: null,
+				bonus: null,
 				active: false,
 
 				timer: null,
 				loop: null,
-				endIn: null,
+				end: {
+					in: null,
+					cause: null,
+				},
 			} //set in startGame()
 
 			const keys = {
@@ -304,6 +347,12 @@
 				d: "right",
 			};
 
+			const snow = {
+				active: false,
+				flakes: [],
+				intensity: null,
+			}
+
 			//===================================================
 			//                   Functions                       
 			//===================================================
@@ -315,9 +364,12 @@
 				game.active = true;
 				game.time = 30;
 				game.score = 0;
-				game.frenzyCtn = 0;
+				game.bonus = 0;
 				player.allowMove = true;
 				hawk.allowMove = true;
+				snow.active = false;
+				snow.flakes = [];
+				snow.intensity = null;
 
 				//reset powerups
 				for (const powerup of Object.values(powerups)) {
@@ -325,7 +377,8 @@
 					if (powerup.type === "lasting") powerup.end();
 				}
 
-				game.endIn = null;
+				game.end.in = null;
+				game.end.cause = null;
 
 				player.x = canvas.width / 2;
 				player.y = canvas.height / 2;
@@ -340,26 +393,6 @@
 				//start update loop
 				cancelAnimationFrame(game.loop);
 				gameUpdate();
-			}
-
-			function countdown() {
-				for (const powerup of Object.values(powerups).slice(1)) {
-					if (powerup.remaining === null) continue;
-					powerup.remaining--;
-
-					if (powerup.remaining < 1) {
-						powerup.remaining = null;
-						powerup.end();
-					}
-				}
-
-				if (game.endIn !== null) {
-					game.endIn--;
-					if (game.endIn < 1) gameEnd();
-				}
-
-				game.time--;
-				if (game.time < 1) gameEnd();				
 			}
 
 			function setUpCanvas() {
@@ -400,8 +433,49 @@
 				}
 			}
 
-			function getRandomInt(max, min = 0) {
-				return Math.floor(Math.random() * (max - min + 1)) + min
+			function countdown() {
+				for (const powerup of Object.values(powerups).slice(1)) {
+					if (powerup.remaining === null) continue;
+					powerup.remaining--;
+
+					if (powerup.remaining < 1) {
+						powerup.remaining = null;
+						powerup.end();
+					}
+				}
+
+				if (game.end.in !== null) {
+					game.end.in--;
+					if (game.end.in < 1) gameEnd();
+				}
+
+				if (game.time !== null) {
+					game.time--;
+					if (game.time < 1) {
+						game.time = null;
+						game.end.in = data.timeEndDelay;
+						game.end.cause = "time";
+
+						//stop movement
+						player.allowMove = false;
+						hawk.allowMove = false;
+						powerups.magnet.remaining = null;
+
+						startSnow();
+					}
+				}
+			}
+
+			function startSnow() {
+				snow.active = true;
+				snow.intensity = 0;
+				snow.flakes = Array.from({ length: data.snowFlakes }, () => new Snowflake());
+			}
+
+			function random(max, min = 0, round) {
+				const num = (Math.random() * (max - min)) + min;
+				if (!round) return Math.floor(num) + 1;
+				return +num.toFixed(round);
 			}
 
 			function keepInBounds(sprite) {
@@ -422,7 +496,7 @@
 			//====================================================
 			//                    Animating
 			//====================================================
-			function gameUpdate() {
+			function gameUpdate(timeStamp) {
 				if (!game.active) return;
 
 				//------------- Detecting Collisions ---------------
@@ -438,45 +512,52 @@
 					}
 
 					if (acorn.frenzy) {
-						game.frenzyCtn++;
+						game.bonus++;
 						const i = acorns.indexOf(acorn);
 						acorns.splice(i, 1);
 						continue;
 					}
 
 					acorn.newPos();
-					if ((game.score - game.frenzyCtn) % data.powerupRewardDelay === 0) {
+					if ((game.score - game.bonus) % data.powerupRewardDelay === 0) {
 						const powerupList = Object.keys(powerups);
-						acorn.type = powerupList[getRandomInt(powerupList.length - 1)]; //random powerup
+						acorn.type = powerupList[random(powerupList.length - 1)]; //random powerup
 					}
 
-					if ((game.score - game.frenzyCtn) % data.timeRewardDelay === 0) game.time += data.timeReward;
+					if ((game.score - game.bonus) % data.timeRewardDelay === 0) game.time += data.timeReward;
 				}
 
 				//hawk collisions
 				if (hawk.colliding() && player.allowMove) {
+					game.end.in = data.hawkEndDelay;
+					game.end.cause = "hawk";
+
 					player.allowMove = false;
 					player.speedx = 0;
 					player.speedy = 0;
-					game.endIn = 2;
+
+					powerups.magnet.remaining = null;
+
 				}
 
 				//-------------- Updating Positions ---------------
 				//move player
-				player.speedx = 0;
-				player.speedy = 0;
+				(function() {
+					if (!player.allowMove) return;
 
-				if (player.allowMove) {
+					player.speedx = 0;
+					player.speedy = 0;
+
 					if (keys.left) player.speedx -= player.speed;
 					if (keys.right) player.speedx += player.speed;
 					if (keys.up) player.speedy -= player.speed;
 					if (keys.down) player.speedy += player.speed;
-				}
 
-				player.x += player.speedx;
-				player.y += player.speedy;
+					player.x += player.speedx;
+					player.y += player.speedy;
 
-				keepInBounds(player);
+					keepInBounds(player);
+				})();
 
 				//move hawk
 				(function() {
@@ -495,6 +576,7 @@
 					hawk.y += hawk.speedy;
 				})();
 
+				//move acorns
 				if (powerups.magnet.active) {
 					for (let acorn of acorns) {
 						const speed = data.acornSpeed * scale;
@@ -515,11 +597,11 @@
 				context.clearRect(0, 0, window.innerWidth, window.innerHeight);
 
 				context.fillStyle = "white";
-				if (!player.allowMove) context.fillStyle = "darkred";
+				if (game.end.in !== null) context.fillStyle = "darkred";
 
 				//draw timer
 				context.textAlign = "right";
-				context.fillText("Time:" + game.time, window.innerWidth * 0.95, window.innerHeight * 0.05);
+				context.fillText("Time:" + (game.time || "0"), window.innerWidth * 0.95, window.innerHeight * 0.05);
 
 				//draw score
 				context.textAlign = "left";
@@ -533,6 +615,25 @@
 
 				//draw hawk
 				hawk.draw();
+
+				if (snow.active) {
+					context.fillStyle = "white";
+					snow.intensity += 1 / (data.timeEndDelay * 60);
+
+					for (let flake of snow.flakes) {
+						flake.delay--;
+						if (flake.delay > 0) continue;
+
+						flake.move();
+						flake.draw();
+					}
+
+					if (snow.intensity > 0.5) {
+						context.globalAlpha = 2 * (snow.intensity - 0.5);
+						context.fillRect(0, 0, window.innerWidth, window.innerHeight);
+						context.globalAlpha = 1;
+					}
+				}
 
 				//loop
 				game.loop = requestAnimationFrame(gameUpdate);
