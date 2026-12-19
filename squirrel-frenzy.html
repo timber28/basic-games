@@ -133,7 +133,7 @@
 			setUpCanvas();
 
 			//-------------------- Classes ----------------------
-			class Sprite { 
+			class Sprite {
 				/**
 				 * @param {string} name
 				 * @param {number} x
@@ -152,8 +152,7 @@
 					this.baseSpeed = speed || null;
 
 					if (speed !== null) {
-						this.speedx = 0;
-						this.speedy = 0;
+						this.facing = "right";
 						this.allowMove = null;
 					}
 				}
@@ -162,10 +161,20 @@
 				get height() { return this.baseHeight * scale }
 				get speed()  { return this.baseSpeed  * scale || null; }
 
-				draw(img) {
-					if (!this.speed || this.speedx >= 0) context.drawImage(images[this.name] || img, this.x, this.y, this.width, this.height);
+				move(speedX, speedY, deltaFrames) {
+					if (!this.allowMove) return;
 
-					else {
+					if (speedX < 0) this.facing = "left";
+					if (speedX > 0) this.facing = "right";
+
+					this.x += speedX * deltaFrames;
+					this.y += speedY * deltaFrames;
+				}
+
+				draw(img) {
+					if (this.facing === "right" || !this.speed) context.drawImage(images[this.name] || img, this.x, this.y, this.width, this.height);
+
+					if (this.facing === "left") {
 						context.save();
 						context.scale(-1, 1);
 						context.drawImage(images[this.name] || img, -(this.x + this.width), this.y, this.width, this.height);
@@ -245,9 +254,9 @@
 					this.delay = random(240); //delay before falling (frames)
 				}
 
-				move() {
-					this.x += this.xSpeed;
-					this.y += this.ySpeed;
+				move(deltaFrames) {
+					this.x += this.xSpeed * deltaFrames;
+					this.y += this.ySpeed * deltaFrames;
 
 					//reset if out of bounds
 					if (
@@ -323,6 +332,7 @@
 
 				timer: null,
 				loop: null,
+				lastFrame: null,
 				end: {
 					in: null,
 					cause: null,
@@ -365,6 +375,7 @@
 				game.time = 30;
 				game.score = 0;
 				game.bonus = 0;
+				game.lastFrame = null;
 				player.allowMove = true;
 				hawk.allowMove = true;
 				snow.active = false;
@@ -392,7 +403,7 @@
 
 				//start update loop
 				cancelAnimationFrame(game.loop);
-				gameUpdate();
+				game.loop = requestAnimationFrame(gameUpdate);
 			}
 
 			function setUpCanvas() {
@@ -499,6 +510,11 @@
 			function gameUpdate(timeStamp) {
 				if (!game.active) return;
 
+				let deltaFrames = (timeStamp - (game.lastFrame || timeStamp)) / 1000 * 60; //number of frames passed since last update (60fps)
+				if (deltaFrames > 3) deltaFrames = 3; //limit to 3 frames max
+
+				game.lastFrame = timeStamp;
+
 				//------------- Detecting Collisions ---------------
 				//acorn collisions
 				for (let acorn of acorns) {
@@ -533,47 +549,38 @@
 					game.end.cause = "hawk";
 
 					player.allowMove = false;
-					player.speedx = 0;
-					player.speedy = 0;
-
 					powerups.magnet.remaining = null;
-
 				}
 
 				//-------------- Updating Positions ---------------
 				//move player
 				(function() {
-					if (!player.allowMove) return;
+					let speedX = 0;
+					let speedY = 0;
 
-					player.speedx = 0;
-					player.speedy = 0;
+					if (keys.left)  speedX -= player.speed;
+					if (keys.right) speedX += player.speed;
+					if (keys.up)    speedY -= player.speed;
+					if (keys.down)  speedY += player.speed;
 
-					if (keys.left) player.speedx -= player.speed;
-					if (keys.right) player.speedx += player.speed;
-					if (keys.up) player.speedy -= player.speed;
-					if (keys.down) player.speedy += player.speed;
-
-					player.x += player.speedx;
-					player.y += player.speedy;
-
+					player.move(speedX, speedY, deltaFrames);
 					keepInBounds(player);
 				})();
 
 				//move hawk
 				(function() {
-					if (!hawk.allowMove) return;
-
+					let speedX = 0;
+					let speedY = 0;
 					let dx = player.x - hawk.x;
 					let dy = player.y - hawk.y;
 
-					if (Math.abs(dx) < hawk.speed) hawk.speedx = dx;
-					else hawk.speedx = Math.sign(dx) * hawk.speed;
+					if (Math.abs(dx) < hawk.speed) speedX = dx;
+					else speedX = Math.sign(dx) * hawk.speed;
 
-					if (Math.abs(dy) < hawk.speed) hawk.speedy = dy;
-					else hawk.speedy = Math.sign(dy) * hawk.speed;
+					if (Math.abs(dy) < hawk.speed) speedY = dy;
+					else speedY = Math.sign(dy) * hawk.speed;
 
-					hawk.x += hawk.speedx;
-					hawk.y += hawk.speedy;
+					hawk.move(speedX, speedY, deltaFrames);
 				})();
 
 				//move acorns
@@ -585,10 +592,10 @@
 						let dy = player.y - acorn.y;
 
 						if (Math.abs(dx) < speed) acorn.x = player.x;
-						else acorn.x += Math.sign(dx) * speed;
+						else acorn.x += Math.sign(dx) * speed * deltaFrames;
 
 						if (Math.abs(dy) < speed) acorn.y = player.y;
-						else acorn.y += Math.sign(dy) * speed;
+						else acorn.y += Math.sign(dy) * speed * deltaFrames;
 					}
 				}
 
@@ -624,7 +631,7 @@
 						flake.delay--;
 						if (flake.delay > 0) continue;
 
-						flake.move();
+						flake.move(deltaFrames);
 						flake.draw();
 					}
 
