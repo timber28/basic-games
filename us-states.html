@@ -1,466 +1,544 @@
 <!DOCTYPE html>
 <html>
-  <head>
-    <title>US States Game</title>
-    <style>
-      /*************** Universal ***************/
-      body {
-        margin: 0;
-        background-color: cadetblue;
-        font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-      }
 
-      .main {
-        width: 100%;
-      }
+<head>
+  <title>US States Game</title>
+  <style>
+    /*************** Universal ***************/
+    body {
+      margin: 0;
+      background-color: cadetblue;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
 
-      .container {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-      }
+    button {
+      font-family: inherit;
+    }
 
-      .instructions {
-        color: rgb(134, 35, 35);
-        font-size: 3.5vh;
-        font-weight: 500;
-        transition: opacity 200ms;
-      }
+    .main {
+      width: 100%;
+    }
 
-      .hidden {display: none;}
+    .container {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
 
-      .fade {opacity: 0;}
+    .instructions {
+      color: rgb(134, 35, 35);
+      font-size: 3.5vh;
+      font-weight: 500;
+      transition: opacity 200ms;
+    }
 
-      /***************** Tabs ******************/
-      #tabs {
-        width: 100%;
-        padding-top: 2vh;
-        background-color: lightblue;
-        border-bottom: 3px solid black;
+    .hidden {
+      display: none;
+    }
 
-        display: flex;
-        justify-content: center;
-        gap: 2vw;
-      }
+    .fade {
+      opacity: 0;
+    }
 
-      #tabs > button {
-        background-color: lightblue;
-        border: 3px solid black;
-        border-radius: 10px 10px 0 0;
-        font-size: 3.5vh;
+    /***************** Tabs ******************/
+    #tabs {
+      width: 100%;
+      padding-top: 2vh;
+      background-color: #98c8e9;
+      border-bottom: 3px solid black;
 
-        position: relative;
-        top: 3px;
+      display: flex;
+      justify-content: center;
+      gap: 2vw;
+    }
 
-        transition: background-color 0.2s;
-      }
+    #tabs>button {
+      background-color: lightblue;
+      border: 3px solid black;
+      border-radius: 10px 10px 0 0;
+      padding: 0.1em 0.4em;
+      font-size: 3vh;
 
-      #tabs > button.selected {
-        background-color: cadetblue;
-        border-bottom: none;
-      }
+      position: relative;
+      top: 3px;
 
-      #tabs > button:not(.selected):hover {
-        filter: brightness(0.8);
-      }
+      transition: filter 0.2s;
+    }
 
-      /************* Map Controls **************/
-      #controls {
-        width: 10vw;
-        position: absolute;
-        top: 43vh;
-        left: 16vw;
-        z-index: 1;
-      }
+    #tabs>button.selected {
+      background-color: cadetblue;
+      border-bottom: none;
+    }
 
-      #controls button {
-        font-size: 3vh;
-        background-color: lightgray;
-        border: 2px solid black;
-        border-radius: 1vh;
-      }
+    #tabs>button:not(.selected):hover {
+      filter: brightness(0.8);
+    }
 
-      #controls button:hover {
-        filter: brightness(0.8);
-      }
+    /************* Map Controls **************/
+    #controls {
+      width: 10vw;
+      position: absolute;
+      top: 43vh;
+      right: 4vw;
+      z-index: 1;
+    }
 
-      #controls button:active {
-        filter: brightness(0.5);
-      }
+    #controls button {
+      font-size: 3vh;
+      background-color: lightgray;
+      border: 2px solid black;
+      border-radius: 1vh;
+    }
 
-      /****************** Map ******************/
-      #map {
-        position: absolute;
-        margin: auto;
-        inset: 0;
-        height: 70vh;
-      }
+    #controls button:hover {
+      filter: brightness(0.8);
+    }
 
-      #map * {
-        transform-box: fill-box;
-        transform-origin: center;
-      }
+    #controls button:active {
+      filter: brightness(0.5);
+    }
 
-      #map.spread * {
-        transform: scale(0.6);
-      }
+    /****************** Map ******************/
+    #map {
+      position: absolute;
+      margin: auto;
+      inset: 0;
+      height: 70vh;
+    }
 
-      #map rect {
-        fill: none;
-        stroke: black;
-        stroke-dasharray: 5 2;
-      }
+    #map * {
+      transform-box: fill-box;
+      transform-origin: center;
+    }
 
-      #name input {
-        padding: 0.5vh;
-        margin-top: 70vh;
-        border: 2px solid black;
-        border-radius: 1vh;
-        outline: none;
+    #map.spread .state,
+    #map.spread #outline {
+      scale: 0.6;
+    }
 
-        font-size: 3vh;
-        text-align: center;
-      }
-    </style>
-  </head>
-  <body class="container">
-    <div id="tabs">
-      <button id="findBtn" class="selected">Find State</button>
-      <button id="nameBtn">Name State</button>
-      <button id="jigsawBtn">Jigsaw Puzzle</button>
-    </div>
+    #jigsaw {
+      margin-top: 5vh;
+    }
 
-    <div id="find" class="find main container">
-      <p class="instructions">Click on Washington</p>
-    </div>
+    .state {
+      fill: hsl(var(--hue), 50%, 50%);
+      stroke: white;
+      stroke-width: 0.8;
+      transition: fill 0.2s;
+    }
 
-    <div id="name" class="name main container">
-      <p class="instructions">What is the name of the outlined state?</p>
-      <input type="text" />
-    </div>
+    .state:hover {
+      fill: hsl(var(--hue), 50%, 70%);
+    }
 
-    <div id="jigsaw" class="jigsaw main container">
-      <svg id="puzzle" viewBox="-305 -175 550 300"></svg>
-    </div>
+    #name input {
+      padding: 0.5vh;
+      margin-top: 70vh;
+      border: 2px solid black;
+      border-radius: 1vh;
+      outline: none;
 
-    <div id="controls" class="container">
-      <button id="size" class="find name">Spread</button>
-      <button id="restart" class="jigsaw">Restart</button>
-    </div>
+      font-size: 3vh;
+      text-align: center;
+    }
 
-    <svg id="map" class="find name" viewBox="-305 -175 550 300"></svg>
+    #outline {
+      fill: none;
+      stroke: black;
+      stroke-width: 1.5;
+      stroke-dasharray: 5 2;
+    }
+  </style>
+</head>
 
-    <script src="utilities/jQuery.js"></script>
-    <script>
-      class State {
-        constructor(name, x, y) {
-          this.name = name;
-          this.initialX = x;
-          this.initialY = y;
+<body class="container">
+  <div id="tabs">
+    <button id="findBtn" class="selected">Find State</button>
+    <button id="nameBtn">Name State</button>
+    <button id="jigsawBtn">Jigsaw Puzzle</button>
+  </div>
 
-          this.element = $(document.createElementNS(svgNS, "image"));
-          this.element.data("state", this.name);
-          this.element.attr("href", `images/states/${this.name.toLowerCase()}.gif`);
+  <div id="find" class="find main container">
+    <p class="instructions">Click on Washington</p>
+  </div>
 
-          this.element.attr({
-            x: this.initialX,
-            y: this.initialY,
-          });
+  <div id="name" class="name main container">
+    <p class="instructions">What is the name of the outlined state?</p>
+    <input type="text" />
+  </div>
 
-          map.append(this.element);
-          puzzle.append(this.element.clone());
-        }
-      }
+  <div id="jigsaw" class="jigsaw main container">
+    <svg id="puzzle" viewBox="0 0 959 593"></svg>
+  </div>
 
-      //------------ Global Variable ------------
-      const map = $("#map");
-      const puzzle = $("#puzzle");
-      const input = $("#name input");
-      svgNS = "http://www.w3.org/2000/svg";
+  <div id="controls" class="container">
+    <button id="size" class="find name">Spread</button>
+    <button id="restart" class="jigsaw">Restart</button>
+  </div>
 
-      let answer = null;
-      let mode;
-      let dragState = null;
-      let offset = {
-        x: 0,
-        y: 0,
-      }
+  <svg id="map" class="find name" viewBox="0 0 959 593">
+    <g id="states"></g>
+    <rect id="outline" class="name" />
+  </svg>
 
-      const data = {
-        "Alabama": new State("Alabama", 110.45, 27.9),
-        "Alaska": new State("Alaska", -230.3, -171.3),
-        "Arizona": new State("Arizona", -44.95, 15.15),
-        "Arkansas": new State("Arkansas", 73.65, 21.15),
-        "California": new State("California", -86.85, -35.75),
-        "Colorado": new State("Colorado", -8.15, -11.85),
-        "Connecticut": new State("Connecticut", 179.35, -41.85),
-        "Delaware": new State("Delaware", 171.95, -20.85),
-        "Florida": new State("Florida", 115.7, 55.45),
-        "Georgia": new State("Georgia", 125.45, 26.4),
-        "Hawaii": new State("Hawaii", -300.95, 31.55),
-        "Idaho": new State("Idaho", -47.2, -76.7),
-        "Illinois": new State("Illinois", 88.65, -26.1),
-        "Indiana": new State("Indiana", 107.4, -22.7),
-        "Iowa": new State("Iowa", 60.15, -29.85),
-        "Kansas": new State("Kansas", 32.35, -2.85),
-        "Kentucky": new State("Kentucky", 103.65, -3.6),
-        "Louisiana": new State("Louisiana", 77.4, 47.1),
-        "Maine": new State("Maine", 183, -85.65),
-        "Maryland": new State("Maryland", 151.65, -19.85),
-        "Massachusetts": new State("Massachusetts", 177.6, -50.85),
-        "Michigan": new State("Michigan", 90.4, -59.05),
-        "Minnesota": new State("Minnesota", 54.15, -72.7),
-        "Mississippi": new State("Mississippi", 93.9, 29.65),
-        "Missouri": new State("Missouri", 65.4, -8.45),
-        "Montana": new State("Montana", -32.15, -76.3),
-        "Nebraska": new State("Nebraska", 21.1, -23.85),
-        "Nevada": new State("Nevada", -66.7, -27.6),
-        "New Hampshire": new State("New Hampshire", 181, -67.3),
-        "New Jersey": new State("New Jersey", 174.2, -31.35),
-        "New Mexico": new State("New Mexico", -11.15, 18.15),
-        "New York": new State("New York", 147.95, -61.3),
-        "North Carolina": new State("North Carolina", 132.2, 5.2),
-        "North Dakota": new State("North Dakota", 22.6, -70.3),
-        "Ohio": new State("Ohio", 121.7, -27.9),
-        "Oklahoma": new State("Oklahoma", 22.6, 19.65),
-        "Oregon": new State("Oregon", -81.7, -64.75),
-        "Pennsylvania": new State("Pennsylvania", 144.2, -36.4),
-        "Rhode Island": new State("Rhode Island", 187.75, -41.85),
-        "South Carolina": new State("South Carolina", 138.95, 21.45),
-        "South Dakota": new State("South Dakota", 21.1, -47.15),
-        "Tennessee": new State("Tennessee", 99.4, 12.9),
-        "Texas": new State("Texas", -4.4, 22.65),
-        "Utah": new State("Utah", -36.7, -22.35),
-        "Vermont": new State("Vermont", 171.95, -66),
-        "Virginia": new State("Virginia", 138.95, -13.2),
-        "Washington": new State("Washington", -72.5, -83.45),
-        "West Virginia": new State("West Virginia", 138.95, -17.1),
-        "Wisconsin": new State("Wisconsin", 78.9, -55.3),
-        "Wyoming": new State("Wyoming", -15.65, -41.75),
-      }
+  <script src="utilities/jQuery.js"></script>
+  <script>
+    class State {
+      constructor(name, abbr) {
+        this.name = name;
+        this.abbr = abbr;
 
-      const states = Object.values(data);
-      const stateNames = Object.keys(data);
+        this.element = $(document.createElementNS(svgNS, "use"))
+          .addClass("state")
+          .data("state", this.name)
+          .attr("href", `images/usa.svg#${this.name}`)
+          .css("--hue", Math.floor(Math.random() * 50) + 1)
+          .appendTo($("#states"));
 
-      const outline = $(document.createElementNS(svgNS, "rect")).appendTo(map);
+        this.piece = this.element.clone(true);
+        this.piece.appendTo(puzzle);
 
-      const dropdown = $('<datalist id="dropdown"></datalist>');
-      for(const state of states) {
-        $(`<option value="${state.name}"></option>`).appendTo(dropdown);
-      }
-
-      dropdown.appendTo(input);
-      //------------ Map Functions -------------
-      //changing tabs
-      function resetMap() {
-        map.removeClass("spread");
-        for(const state of states) {
-          state.element.attr({
-            x: state.initialX,
-            y: state.initialY,
-          });
-        }
-
-        $("#size").text("Spread Out");
-        displayOutline(false);
-      }
-
-      //pressing button
-      function changeMap(spread) {
-        if(spread) map.addClass("spread");
-        else map.removeClass("spread");
-
-        $("#size").text(spread? "Reset" : "Spread Out");
-
-        if (mode === "name") displayOutline(true);
-        else displayOutline(false);
-      }
-
-      //------------ Game Functions  ------------
-      function start(game) {
-        mode = game;
-
-        //map
-        resetMap();
-
-        //tab classes
-        $("#tabs").children().removeClass("selected");
-        $("#" + game + "Btn").addClass("selected");
-
-        //content classes
-        $(".find, .name, .jigsaw").addClass("hidden");
-        $("." + game).removeClass("hidden");
-
-        //initialization
-        switch(game) {
-          case "find":
-            newAnswer();
-            $("#find .instructions").text("Click on " + answer);
-          break;
-
-          case "name":
-            newAnswer();
-            displayOutline(true);
-            $("#name .instructions").text("What is the name of the outlined state?");
-          break;
-
-          case "jigsaw":
-            answer = null;
-          break;
-        }
-      }
-
-      //---------------- Jigsaw -----------------
-      //pressing button
-      function restartJigsaw() {
-        const box = puzzle[0].viewBox.baseVal;
-
-        puzzle.children().each(function() {
-          const state = $(this)[0].getBBox();
-
-          $(this).attr({
-            x: Math.ceil(Math.random() * (box.width - state.width)) + box.x,
-            y: Math.ceil(Math.random() * (box.height - state.height)) + box.y,
-          });
+        //Wait until after rendering
+        requestAnimationFrame(() => {
+          const box = this.element[0].getBBox();
+          this.box = {
+            x: box.x,
+            y: box.y,
+            width: box.width,
+            height: box.height
+          }
         });
       }
 
-      //changing to jigsaw
-      function restoreJigsaw() {
+      get displayName() {
+        return this.name
+          .replace(/_/g, " ")
+          .replace(/\b\w/g, letter => letter.toUpperCase());
+      }
+
+      get piecePos() {
+        const str = this.piece.css("translate")
+        if (str === "none") return { x: 0, y: 0 };
+
+        const translate = str.replaceAll("px", "").split(" ");
+        if (translate.length === 1) translate.push("0");
+
+        return {
+          x: +translate[0],
+          y: +translate[1]
+        }
+      }
+    }
+
+    //------------ Global Variables ------------
+    const map = $("#map");
+    const outline = $("#outline");
+    const input = $("#name input");
+    const svgNS = "http://www.w3.org/2000/svg";
+
+    let answer = null;
+    let mode;
+
+    const data = {
+      "alabama": new State("alabama", "AL"),
+      "alaska": new State("alaska", "AK"),
+      "arizona": new State("arizona", "AZ"),
+      "arkansas": new State("arkansas", "AR"),
+      "california": new State("california", "CA"),
+      "colorado": new State("colorado", "CO"),
+      "connecticut": new State("connecticut", "CT"),
+      "delaware": new State("delaware", "DE"),
+      "florida": new State("florida", "FL"),
+      "georgia": new State("georgia", "GA"),
+      "hawaii": new State("hawaii", "HI"),
+      "idaho": new State("idaho", "ID"),
+      "illinois": new State("illinois", "IL"),
+      "indiana": new State("indiana", "IN"),
+      "iowa": new State("iowa", "IA"),
+      "kansas": new State("kansas", "KS"),
+      "kentucky": new State("kentucky", "KY"),
+      "louisiana": new State("louisiana", "LA"),
+      "maine": new State("maine", "ME"),
+      "maryland": new State("maryland", "MD"),
+      "massachusetts": new State("massachusetts", "MA"),
+      "michigan": new State("michigan", "MI"),
+      "minnesota": new State("minnesota", "MN"),
+      "mississippi": new State("mississippi", "MS"),
+      "missouri": new State("missouri", "MO"),
+      "montana": new State("montana", "MT"),
+      "nebraska": new State("nebraska", "NE"),
+      "nevada": new State("nevada", "NV"),
+      "new_hampshire": new State("new_hampshire", "NH"),
+      "new_jersey": new State("new_jersey", "NJ"),
+      "new_mexico": new State("new_mexico", "NM"),
+      "new_york": new State("new_york", "NY"),
+      "north_carolina": new State("north_carolina", "NC"),
+      "north_dakota": new State("north_dakota", "ND"),
+      "ohio": new State("ohio", "OH"),
+      "oklahoma": new State("oklahoma", "OK"),
+      "oregon": new State("oregon", "OR"),
+      "pennsylvania": new State("pennsylvania", "PA"),
+      "rhode_island": new State("rhode_island", "RI"),
+      "south_carolina": new State("south_carolina", "SC"),
+      "south_dakota": new State("south_dakota", "SD"),
+      "tennessee": new State("tennessee", "TN"),
+      "texas": new State("texas", "TX"),
+      "utah": new State("utah", "UT"),
+      "vermont": new State("vermont", "VT"),
+      "virginia": new State("virginia", "VA"),
+      "washington": new State("washington", "WA"),
+      "west_virginia": new State("west_virginia", "WV"),
+      "wisconsin": new State("wisconsin", "WI"),
+      "wyoming": new State("wyoming", "WY"),
+    }
+
+    const states = Object.values(data);
+
+    //------------ Game Functions  ------------
+    const find = {
+      answer: null,
+      message: $("#find .instructions"),
+
+      get instructions() {
+        return "Click on " + this.answer.displayName;
+      },
+
+      start() {
+        this.newAnswer();
+        $("#find .instructions").text(this.instructions);
+      },
+
+      newAnswer() {
+        this.answer = states[Math.floor(Math.random() * states.length)];
+      }
+    }
+
+    const name = {
+      answer: null,
+      message: $("#name .instructions"),
+      input: $("#name input"),
+      outline: $("#outline"),
+
+      get instructions() {
+        return "What is the name of the outlined state?";
+      },
+
+      start() {
+        this.newAnswer();
+        $("#name .instructions").text(this.instructions);
+      },
+
+      newAnswer() {
+        this.answer = states[Math.floor(Math.random() * states.length)];
+        this.outline.attr(this.answer
+          .box);
+      }
+    }
+
+    const jigsaw = {
+      svg: $("#puzzle"),
+      dragState: null,
+      mouseOffset: {
+        x: null,
+        y: null
+      },
+
+      restart() {
+        const box = jigsaw.svg[0].viewBox.baseVal;
+
+        for (const state of states) {
+          state.piece.css("translate", `
+            ${Math.floor(Math.random() * (box.width - state.box.width)) - state.box.x + box.x + 1}px
+            ${Math.floor(Math.random() * (box.height - state.box.height)) - state.box.y + box.y + 1}px
+          `);
+        }
+      },
+
+      restore() {
         const saved = JSON.parse(localStorage.getItem("saved jigsaw"));
-        if(!saved) {
-          restartJigsaw();
+
+        if (!saved) {
+          this.restart();
           return;
         }
 
-        for(const state of states) {
-          state.element.attr({
-            x: saved[state.name].x,
-            y: saved[state.name].y,
-          });
+        for (const state of states) {
+          state.piece.css("translate", `
+            ${saved[state.name].x}px
+            ${saved[state.name].y}px
+          `);
         }
-      }
+      },
 
-      //changing out of jigsaw
-      function saveJisaw() {
+      save() {
         const save = {};
 
-        for(const state of states) {
-          save[state.name] = {
-            x: state.element.attr("x"),
-            y: state.element.attr("y"),
-          }
+        for (const state of states) {
+          save[state.name] = state.piecePos;
         }
 
         localStorage.setItem("saved jigsaw", JSON.stringify(save));
       }
+    }
 
-      //----------- Helper Functions ------------
-      //state click or input change
-      function check(guess, messageEl) {
-        const correct = (guess.toLowerCase() === answer.toLowerCase());
-        let prompt;
+    function start(game) {
+      if (mode === game) return;
 
-        if(correct) {
-          newAnswer();
-          prompt = (mode === "find")?
-            "Click on " + answer :
-            "What is the name of the outlined state?";
-        } else prompt = messageEl.text();
+      mode = game;
 
-        fade(messageEl, correct? "Correct!" : "Incorrect");
-        setTimeout(() => {
-          if(mode === "name") displayOutline(true);
-          fade(messageEl, prompt);
-        }, 1000);
+      //tab classes
+      $("#tabs").children().removeClass("selected");
+      $("#" + game + "Btn").addClass("selected");
+
+      //content classes
+      $(".find, .name, .jigsaw").addClass("hidden");
+      $("." + game).removeClass("hidden");
+
+      //initialization
+      if (mode === "find") find.start();
+      if (mode === "name") name.start();
+
+      //map
+      changeMap(false);
+    }
+
+    //----------- Helper Functions ------------
+    function changeMap(spread) {
+      map.toggleClass("spread", spread);
+      $("#size").text(spread ? "Reset" : "Spread Out");
+    }
+
+    //state click or input change
+    function check(guess, obj) {
+      const correct = (guess.toLowerCase() === obj.answer.displayName.toLowerCase());
+
+      let prompt = obj.message.text();
+
+      if (correct) {
+        obj.newAnswer();
+        prompt = obj.instructions;
       }
 
-      function fade(el, text) {
-        el.addClass("fade")                //fade out
-          .one("transitionend", () => {    //when done
-            el.text(text);                 //change text
-            el.removeClass("fade");        //fade in
-          });
-      }
+      fade(obj.message, correct ? "Correct!" : "Incorrect");
+      setTimeout(() => fade(obj.message, prompt), 1000);
+    }
 
-      function newAnswer() {
-        answer = stateNames[Math.floor(Math.random() * states.length)];
-      }
-
-      function displayOutline(show) {
-        if(show) outline.attr(data[answer].element[0].getBBox());
-        else outline.attr({
-          x: 0,
-          y: 0,
-          width: 0,
-          height: 0,
+    function fade(el, text) {
+      el.addClass("fade")                //fade out
+        .one("transitionend", () => {    //when done
+          el.text(text);                 //change text
+          el.removeClass("fade");        //fade in
         });
+    }
+
+    function screenToSVG(clientX, clientY) {
+      const svgMatrix = jigsaw.svg[0].getScreenCTM();
+      if (!svgMatrix) return null;
+
+      const screenPt = new DOMPoint(clientX, clientY);
+      return screenPt.matrixTransform(svgMatrix.inverse());
+    }
+
+    //------------ Initialization -------------
+    //build input dropdown menu
+    $(`<datalist id="dropdown">
+          ${states.map(state => `<option value="${state.displayName}"></option>`).join("")
+      }
+        </datalist>`
+    ).appendTo(input);
+
+    jigsaw.restore();
+    start("find");
+
+    //------------ Events -------------
+    //tabs
+    $("#tabs").on("click", "button", function () {
+      start(this.id.slice(0, -3));
+    });
+
+    //buttons
+    $("#size").on("click", function () {
+      changeMap($(this).text() === "Spread Out");
+    });
+
+    $("#restart").on("click", function () {
+      if (!confirm("Are you sure you want to restart? You will lose all saved progress.")) return;
+      localStorage.removeItem("saved jigsaw");
+      jigsaw.restart();
+    });
+
+    //find
+    map.on("click", "use", function () {
+      if (mode !== "find") return;
+      check($(this).data("state"), find);
+    });
+
+    //name
+    input.on("change", function () {
+      if (mode !== "name") return;
+
+      check($(this).val(), name);
+      $(this).val("").attr("list", "");
+    });
+
+    input.on("input", function () {
+      if ($(this).val().length <= 1) $(this).attr("list", "");
+      else $(this).attr("list", "dropdown");
+    });
+
+    //jigsaw
+    jigsaw.svg.on("mousedown", "use", function (e) {
+      if (mode !== "jigsaw") return;
+
+      jigsaw.dragState = data[$(this).data("state")];
+
+      const cursor = screenToSVG(e.clientX, e.clientY);
+      const current = jigsaw.dragState.piecePos;
+
+      jigsaw.mouseOffset.x = cursor.x - current.x;
+      jigsaw.mouseOffset.y = cursor.y - current.y;
+
+      e.preventDefault();
+    });
+
+    jigsaw.svg.on("mousemove", function (e) {
+      if (!jigsaw.dragState) return;
+
+      //find pointer in svg space
+      const cursor = screenToSVG(e.clientX, e.clientY);
+      const jigsawBox = jigsaw.svg[0].viewBox.baseVal;
+
+      const state = {
+        x: cursor.x - jigsaw.mouseOffset.x,
+        y: cursor.y - jigsaw.mouseOffset.y,
+        width: jigsaw.dragState.box.width,
+        height: jigsaw.dragState.box.height,
       }
 
-      //------------ Initialization -------------
-      restoreJigsaw();
-      start("find");
+      //clamp relative to screen not state
+      minX = jigsawBox.x - jigsaw.dragState.box.x;
+      minY = jigsawBox.y - jigsaw.dragState.box.y;
+      maxX = jigsawBox.width - state.width - jigsaw.dragState.box.x;
+      maxY = jigsawBox.height - state.height - jigsaw.dragState.box.y;
 
-      //tabs
-      $("#tabs").on("click", "button", function() {
-        start(this.id.slice(0, -3));
-      });
+      //clamp to svg
+      state.x = Math.min(maxX, Math.max(state.x, minX));
+      state.y = Math.min(maxY, Math.max(state.y, minY));
 
-      //controls
-      $("#size").on("click", function() {
-        changeMap($(this).text() === "Spread Out");
-      });
-      $("#restart").on("click", function() {
-        if(!confirm("Are you sure you want to restart? You will lose all saved progress.")) return;
-        localStorage.removeItem("saved jigsaw");
-        restartJigsaw();
-      });
+      jigsaw.dragState.piece.css("translate", `
+        ${state.x}px
+        ${state.y}px
+      `);
+    });
 
-      //find
-      map.on("click", "image", function() {
-        if(mode !== "find") return;
-        check($(this).data("state"), $("#find .instructions"));
-      });
+    jigsaw.svg.on("mouseup mouseleave", function () {
+      jigsaw.dragState = null;
+    });
 
-      //name
-      input.on("change", function(e) {
-        if(mode !== "name") return;
+    //global
+    $(document).on("visibilitychange", jigsaw.save);
+    $(window).on("pagehide beforeunload", jigsaw.save);
+  </script>
+</body>
 
-        check($(this).val(), $("#name .instructions"));
-        $(this).val("").attr("list", "");
-      });
-
-      input.on("input", function() {
-        if($(this).val().length <= 1) $(this).attr("list", "");
-        else $(this).attr("list", "dropdown");
-      });
-
-      //jigsaw
-      puzzle.on("mousedown", "image", function(e) {
-        if(mode !== "jigsaw") return;
-        dragState = $(this);
-        const imgBox = dragState[0].getBBox();
-
-        offset.x = e.clientX - imgBox.x;
-        offset.y = e.clientY - imgBox.y;
-
-        e.preventDefault();
-      });
-
-      puzzle.on("mousemove", function(e) {
-        if(!dragState) return;
-
-        dragState.attr({
-          x: e.clientX - offset.x,
-          y: e.clientY - offset.y,
-        });
-      });
-
-      puzzle.on("mouseup", function() {
-        dragState = null;
-      });
-
-      $(window).on("visibilitychange", saveJisaw);
-    </script>
-  </body>
 </html>
